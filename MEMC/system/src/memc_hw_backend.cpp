@@ -68,7 +68,10 @@ extern "C" tesla_memc_hw_status tesla_memc_hw_get_state(tesla_memc_hw_state* sta
     if (state == nullptr || state->struct_size < sizeof(tesla_memc_hw_state))
         return TESLA_MEMC_HW_INVALID_ARGUMENT;
     const tesla_memc_hw_provider* p = provider();
-    if (p == nullptr) return TESLA_MEMC_HW_UNAVAILABLE;
+    tesla_memc_hw_caps caps = {};
+    caps.struct_size = sizeof(caps);
+    const tesla_memc_hw_status probe_status = probe_verified(p, &caps);
+    if (probe_status != TESLA_MEMC_HW_OK) return probe_status;
     tesla_memc_hw_state tmp = {};
     tmp.struct_size = sizeof(tmp);
     const tesla_memc_hw_status status = p->get_state(&tmp);

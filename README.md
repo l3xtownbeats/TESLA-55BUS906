@@ -20,3 +20,10 @@
 - [Инструкция оценки результатов проверки](MEMC/PROBE_RESULTS_GUIDE_RU.md)
 
 Не используем фиктивные переключатели, недокументированные системные команды или изменения Factory Menu. RAM CLEANER не затрагивается.
+
+## System-level low-resource MEMC investigation
+
+- [Hardware MEMC design and integration notes](MEMC/SYSTEM_MEMC_HARDWARE_RU.md)
+- [Read-only system audit collector](MEMC/collect_system_memc_audit.bat)
+
+This path targets the TV display pipeline and a dedicated hardware motion engine. It is deliberately separate from the experimental Android player. No working MEMC engine or exact 9K53G/55G7A OEM API has been confirmed yet.

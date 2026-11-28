@@ -55,7 +55,7 @@ if errorlevel 1 (
   adb %ADB_ARGS% shell pm list packages | findstr /i "mstar mediatek tv picture quality"
   echo.
   echo [6] Possible vendor nodes and component names
-  adb %ADB_ARGS% shell "for d in /sys/class /sys/devices/platform /vendor/etc /vendor/lib /vendor/lib/hw /vendor/lib64 /vendor/lib64/hw /system/lib /system/lib64; do if [ -d \"$d\" ]; then echo ==== $d; ls -1 \"$d\" 2>/dev/null; fi; done" | findstr /i "memc motion pq picture mstar mediatek mtk 9632 7332 video vdec scaler"
+  adb %ADB_ARGS% shell "for d in /sys/class /sys/devices/platform /vendor/etc /vendor/lib /vendor/lib/hw /vendor/lib64 /vendor/lib64/hw /system/lib /system/lib64; do if [ -d $d ]; then echo ==== $d; ls -1 $d 2>/dev/null; fi; done" | findstr /i "memc motion pq picture mstar mediatek mtk 9632 7332 video vdec scaler"
   echo.
   echo [7] Current display refresh-related SurfaceFlinger lines
   adb %ADB_ARGS% shell dumpsys SurfaceFlinger | findstr /i "refresh fps period mode display"

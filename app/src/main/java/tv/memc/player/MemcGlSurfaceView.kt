@@ -17,11 +17,19 @@ import kotlin.math.max
 import kotlin.math.min
 
 class MemcGlSurfaceView(context: Context) : GLSurfaceView(context) {
-    var onSurfaceReady: ((Surface) -> Unit)? = null
+    @Volatile private var readySurface: Surface? = null
+    @Volatile var onSurfaceReady: ((Surface) -> Unit)? = null
+        set(value) {
+            field = value
+            readySurface?.let { surface -> value?.invoke(surface) }
+        }
     var onRendererStatus: ((String) -> Unit)? = null
     private val memcRenderer = MemcRenderer(
         requestRender = { requestRender() },
-        surfaceReady = { onSurfaceReady?.invoke(it) },
+        surfaceReady = { surface ->
+            readySurface = surface
+            onSurfaceReady?.invoke(surface)
+        },
         status = { onRendererStatus?.invoke(it) }
     )
 

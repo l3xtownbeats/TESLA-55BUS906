@@ -17,7 +17,16 @@ struct Nv12Buffer {
     int width, height, y_stride, uv_stride;
 };
 
-/* Experimental midpoint interpolator. Not real-time or TV-integrated. */
+/* Experimental arbitrary-time interpolation, where 0 < time_num < time_den. */
+bool interpolate_at_nv12(const Nv12View& first,
+                         const Nv12View& second,
+                         Nv12Buffer* out,
+                         uint32_t time_num,
+                         uint32_t time_den,
+                         int block_size=8,
+                         int search_radius=8);
+
+/* Convenience wrapper for the exact midpoint. Not real-time or TV-integrated. */
 bool interpolate_midpoint_nv12(const Nv12View& first,
                                const Nv12View& second,
                                Nv12Buffer* out,

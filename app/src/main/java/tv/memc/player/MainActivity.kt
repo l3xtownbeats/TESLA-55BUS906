@@ -28,6 +28,9 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.DefaultHttpDataSource
 import java.util.Locale
 
 class MainActivity : Activity() {
@@ -42,6 +45,8 @@ class MainActivity : Activity() {
     private var player: ExoPlayer? = null
     private var outputSurface: android.view.Surface? = null
     private var pendingUri: Uri? = null
+    private var requestHeaders: Map<String, String> = emptyMap()
+    private var httpDataSourceFactory: DefaultHttpDataSource.Factory? = null
     private var isSeeking = false
     private var currentLevel = 5
     private val uiHandler = Handler(Looper.getMainLooper())
@@ -58,6 +63,7 @@ class MainActivity : Activity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         currentLevel = getPreferences(MODE_PRIVATE).getInt("memc_level", 5).coerceIn(0, 10)
         pendingUri = resolveMediaUri(intent)
+        requestHeaders = readRequestHeaders(intent)
         buildUi()
         glView.onSurfaceReady = { surface ->
             runOnUiThread {
@@ -77,6 +83,8 @@ class MainActivity : Activity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        requestHeaders = readRequestHeaders(intent)
+        httpDataSourceFactory?.setDefaultRequestProperties(requestHeaders)
         resolveMediaUri(intent)?.let {
             pendingUri = it
             startPlayback(it)
@@ -236,7 +244,15 @@ class MainActivity : Activity() {
 
     private fun ensurePlayer() {
         if (player != null) return
-        val p = ExoPlayer.Builder(this).build()
+        val httpFactory = DefaultHttpDataSource.Factory()
+            .setUserAgent("MEMC/0.1.0 (Android TV)")
+            .setAllowCrossProtocolRedirects(true)
+            .setDefaultRequestProperties(requestHeaders)
+        httpDataSourceFactory = httpFactory
+        val mediaSourceFactory = DefaultMediaSourceFactory(DefaultDataSource.Factory(this, httpFactory))
+        val p = ExoPlayer.Builder(this)
+            .setMediaSourceFactory(mediaSourceFactory)
+            .build()
         p.setAudioAttributes(AudioAttributes.DEFAULT, true)
         p.addListener(object : Player.Listener {
             override fun onPlaybackStateChanged(playbackState: Int) {
@@ -282,6 +298,7 @@ class MainActivity : Activity() {
         p.setMediaItem(itemBuilder.build())
         p.prepare()
         p.playWhenReady = true
+        if (pendingUri == uri) pendingUri = null
         statusText.text = "Открываю фильм…"
     }
 
@@ -342,10 +359,27 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun readRequestHeaders(sourceIntent: Intent?): Map<String, String> {
+        val headers = linkedMapOf<String, String>()
+        val rawHeaders = sourceIntent?.extras?.get("headers")
+        val bundle = rawHeaders as? Bundle
+        bundle?.keySet()?.forEach { key ->
+            bundle.getString(key)?.takeIf { it.isNotBlank() }?.let { headers[key] = it }
+        }
+        val map = rawHeaders as? Map<*, *>
+        map?.forEach { (key, value) ->
+            if (key is String && value is String && value.isNotBlank()) headers[key] = value
+        }
+        return headers
+    }
+
     private fun resolveMediaUri(intent: Intent?): Uri? {
         intent ?: return null
         intent.data?.let { return it }
-        val keys = listOf("url", "uri", "path", "filePath", "contentUri")
+        @Suppress("DEPRECATION")
+        (intent.getParcelableExtra(Intent.EXTRA_STREAM) as? Uri)?.let { return it }
+        intent.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.uri?.let { return it }
+        val keys = listOf("url", "uri", "path", "filePath", "contentUri", Intent.EXTRA_TEXT)
         for (key in keys) {
             val raw = intent.getStringExtra(key)?.takeIf { it.isNotBlank() } ?: continue
             return Uri.parse(raw)

@@ -155,15 +155,19 @@ private class MemcRenderer(
                     currentIndex = 0
                     previousIndex = 0
                     hasFrame = true
+                    hasPair = false
                 } else {
+                    val delta = timestamp - lastTimestampNs
+                    val validInterval = delta in MIN_FRAME_INTERVAL_NS..MAX_FRAME_INTERVAL_NS
+                    val discontinuity = !validInterval ||
+                        delta > max(frameIntervalNs * 18 / 10, MAX_CONTIGUOUS_GAP_NS)
                     previousIndex = currentIndex
                     currentIndex = 1 - currentIndex
-                    hasPair = true
-                    if (timestamp > 0L && lastTimestampNs > 0L) {
-                        val delta = timestamp - lastTimestampNs
-                        if (delta in MIN_FRAME_INTERVAL_NS..MAX_FRAME_INTERVAL_NS) {
-                            frameIntervalNs = delta
-                        }
+                    hasPair = !discontinuity
+                    if (validInterval) frameIntervalNs = delta
+                    if (discontinuity) {
+                        // Do not estimate motion across seek, long pause, dropped-frame gap or timestamp reset.
+                        status("Скачок времени кадра: временно отключаю интерполяцию для защиты от ряби.")
                     }
                 }
                 lastTimestampNs = timestamp
@@ -352,6 +356,7 @@ private class MemcRenderer(
         private const val DEFAULT_FRAME_INTERVAL_NS = 41_666_667L
         private const val MIN_FRAME_INTERVAL_NS = 8_000_000L
         private const val MAX_FRAME_INTERVAL_NS = 500_000_000L
+        private const val MAX_CONTIGUOUS_GAP_NS = 120_000_000L
 
         private fun floatBuffer(values: FloatArray): FloatBuffer =
             ByteBuffer.allocateDirect(values.size * 4)
@@ -435,9 +440,14 @@ private class MemcRenderer(
                     vec2(3.5, 3.5), vec2(12.5, 3.5),
                     vec2(3.5, 12.5), vec2(12.5, 12.5)
                 );
+
                 float bestCost = 1.0e6;
+                float zeroCost = 1.0e6;
                 vec2 bestMotion = vec2(0.0);
 
+                // Full integer search over a small local window. The cost is averaged
+                // over four spatially separated samples so one noisy pixel cannot
+                // dominate an entire motion block.
                 for (int dy = -4; dy <= 4; ++dy) {
                     for (int dx = -4; dx <= 4; ++dx) {
                         float cost = 0.0;
@@ -448,6 +458,7 @@ private class MemcRenderer(
                             float b = luma(texture(uCurrent, p1).rgb);
                             cost += abs(a - b) * 0.25;
                         }
+                        if (dx == 0 && dy == 0) zeroCost = cost;
                         if (cost < bestCost) {
                             bestCost = cost;
                             bestMotion = vec2(float(dx), float(dy));
@@ -455,8 +466,44 @@ private class MemcRenderer(
                     }
                 }
 
-                float confidence = exp(-bestCost * 9.0);
-                outColor = vec4((bestMotion + vec2(4.0)) / 8.0, confidence, 1.0);
+                // Forward/backward consistency: reject vectors that cannot be
+                // tracked back to the original block. This suppresses many
+                // occlusion and edge-mismatch ripples.
+                float reverseCost = 1.0e6;
+                vec2 reverseMotion = -bestMotion;
+                vec2 currentOrigin = origin + bestMotion;
+                for (int dy = -1; dy <= 1; ++dy) {
+                    for (int dx = -1; dx <= 1; ++dx) {
+                        vec2 candidate = -bestMotion + vec2(float(dx), float(dy));
+                        float cost = 0.0;
+                        for (int i = 0; i < 4; ++i) {
+                            vec2 pCurrent = clamp((currentOrigin + sampleOffsets[i]) / uFrameSize, vec2(0.0), vec2(1.0));
+                            vec2 pPrevious = clamp((currentOrigin + sampleOffsets[i] + candidate) / uFrameSize, vec2(0.0), vec2(1.0));
+                            float a = luma(texture(uCurrent, pCurrent).rgb);
+                            float b = luma(texture(uPrevious, pPrevious).rgb);
+                            cost += abs(a - b) * 0.25;
+                        }
+                        if (cost < reverseCost) {
+                            reverseCost = cost;
+                            reverseMotion = candidate;
+                        }
+                    }
+                }
+
+                float consistencyError = length(bestMotion + reverseMotion);
+                float consistency = 1.0 - smoothstep(0.75, 2.0, consistencyError);
+                float photometric = 1.0 - smoothstep(0.035, 0.20, max(bestCost, reverseCost));
+
+                // Non-zero vectors are accepted only when motion matching clearly
+                // improves over the no-motion hypothesis. Flat/ambiguous blocks
+                // fall back to an unwarped source frame rather than creating ghosts.
+                float evidence = length(bestMotion) < 0.5
+                    ? 1.0
+                    : clamp((zeroCost - bestCost - 0.008) * 18.0, 0.0, 1.0);
+
+                float confidence = photometric * consistency * evidence;
+                if (max(bestCost, reverseCost) > 0.20) confidence = 0.0;
+                outColor = vec4((bestMotion + vec2(4.0)) / 8.0, confidence, consistency);
             }
         """
 
@@ -475,6 +522,7 @@ private class MemcRenderer(
             out vec4 outColor;
 
             void main() {
+                vec4 previous = texture(uPrevious, vTexCoord);
                 vec4 current = texture(uCurrent, vTexCoord);
                 if (uMemcEnabled == 0) {
                     outColor = current;
@@ -485,15 +533,20 @@ private class MemcRenderer(
                 cell = clamp(cell, ivec2(0), ivec2(uMotionSize) - ivec2(1));
                 vec4 motionData = texelFetch(uMotion, cell, 0);
                 vec2 motion = motionData.rg * 8.0 - 4.0;
-                vec2 displacement = (motion / uFrameSize) * uStrength;
-                vec4 simpleBlend = mix(texture(uPrevious, vTexCoord), current, uProgress);
+                vec2 displacement = motion / uFrameSize;
+
                 vec4 motionWarp = mix(
                     texture(uPrevious, vTexCoord - displacement * uProgress),
                     texture(uCurrent, vTexCoord + displacement * (1.0 - uProgress)),
                     uProgress
                 );
-                float warpWeight = motionData.b * uStrength;
-                outColor = mix(simpleBlend, motionWarp, warpWeight);
+
+                // On uncertain vectors, choose the closest original frame.
+                // This avoids double contours, shimmering and watery trails.
+                vec4 nearestFrame = (uProgress < 0.5) ? previous : current;
+                float confidence = smoothstep(0.08, 0.70, motionData.b);
+                float warpAmount = confidence * uStrength;
+                outColor = mix(nearestFrame, motionWarp, warpAmount);
             }
         """
     }

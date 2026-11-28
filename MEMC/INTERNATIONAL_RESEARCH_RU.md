@@ -376,3 +376,24 @@ https://metzblue.com/fileadmin/Support/Download/User_Manual/U1899_40139_05_Andro
 Пункт меню может относиться к другому поколению Metz Android TV и/или к отдельным видеовходам. Даже если меню обнаружится на TESLA, потребуется проверить фактическое создание промежуточных кадров и отдельно поведение YouTube/DRM и HDMI Xbox.
 
 Связанный технический документ: [METZ_MEMC_BACKEND_RU.md](METZ_MEMC_BACKEND_RU.md).
+
+
+## 14. Уточнение по официальной связи Metz ↔ Skyworth ↔ G3A/MUC7
+
+Официальная история Metz сообщает, что в 2015 году телевизионное направление Metz было приобретено Skyworth. Это не предположение о владении брендом: сам Metz указывает это в корпоративной хронике:
+https://metz-ce.de/en/company/chronicle
+
+Найден Quick Start Guide с названием **`(01)G3A-9K5_G MUC7 Quick Start Guide (ENG)`**. Обложка одновременно указывает METZ MUC7 Series, а метаданные PDF — дату создания 17.12.2020. Это прямое свидетельство общего OEM-документирования ветки G3A/9K5G/MUC7, но сам краткий guide не описывает MEMC.
+PDF: https://manuals.plus/m/da3bde72f8ce52054a3fd1b5f16998ff6b988ec76944da6c8f14ab529ef5906b.pdf
+
+Независимый каталог запчастей для **METZ 55MUC7000Z** указывает main board **5800-A9K53G-0P20**:
+https://www.ges.cz/metz/
+
+Это совпадает с номером платы SKYWORTH 55G3A **5800-A9K53G-0P20 VER00.08** и подтверждает, что Metz MUC7 — один из наиболее полезных доноров для изучения аппаратной/прошивочной ветки. Но у TESLA пока известны service-screen identifiers 9K53G/55G7A и 7694-55G7A0-TB01; физическую наклейку PCB 5800-A9K53G-0P20 на конкретном экземпляре ещё нужно подтвердить.
+
+## 15. Важное замечание по маркировке матрицы
+
+В пользовательском анализе упомянуто `HKC HV550QUB-F70`. По зарубежной спецификации/базе панелей **HV550QUB-F70 — модель BOE Technology Group, тип ADS**, не HKC. Источники Panelook и BOE datasheet относят этот код к BOE. Если в TESLA действительно установлен HV550QUB-F70, корректное обозначение изготовителя LCD-cell — BOE. 
+Источники: https://www.panelook.com/modeldetail.php?id=71450 и datasheet BOE HV550QUB-F70 Rev.P2 (2020-05-21).
+
+У Panelook есть дополнительная запись `120Hz (60Hz Input): Embedded MEMC Circuit`, однако в доступном BOE Rev.P2 datasheet штатные частоты cell указаны как 50/60 Hz, а сервисная спецификация близкого конечного продукта SKYWORTH 9K54B-55G7A с этим open-cell прямо указывает `MEMC No`. Для принятия решения приоритет у BOM и схемы готового телевизора, а не у одиночной строки агрегатора Panelook.

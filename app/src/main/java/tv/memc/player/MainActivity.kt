@@ -28,6 +28,9 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.DefaultHttpDataSource
 import java.util.Locale
 
 class MainActivity : Activity() {
@@ -236,7 +239,15 @@ class MainActivity : Activity() {
 
     private fun ensurePlayer() {
         if (player != null) return
-        val p = ExoPlayer.Builder(this).build()
+        val requestHeaders = readRequestHeaders(intent)
+        val httpFactory = DefaultHttpDataSource.Factory()
+            .setUserAgent("MEMC/0.1.0 (Android TV)")
+            .setAllowCrossProtocolRedirects(true)
+            .setDefaultRequestProperties(requestHeaders)
+        val mediaSourceFactory = DefaultMediaSourceFactory(DefaultDataSource.Factory(this, httpFactory))
+        val p = ExoPlayer.Builder(this)
+            .setMediaSourceFactory(mediaSourceFactory)
+            .build()
         p.setAudioAttributes(AudioAttributes.DEFAULT, true)
         p.addListener(object : Player.Listener {
             override fun onPlaybackStateChanged(playbackState: Int) {
@@ -342,10 +353,22 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun readRequestHeaders(sourceIntent: Intent?): Map<String, String> {
+        val bundle = sourceIntent?.getBundleExtra("headers")
+        val headers = linkedMapOf<String, String>()
+        bundle?.keySet()?.forEach { key ->
+            bundle.getString(key)?.takeIf { it.isNotBlank() }?.let { headers[key] = it }
+        }
+        return headers
+    }
+
     private fun resolveMediaUri(intent: Intent?): Uri? {
         intent ?: return null
         intent.data?.let { return it }
-        val keys = listOf("url", "uri", "path", "filePath", "contentUri")
+        @Suppress("DEPRECATION")
+        (intent.getParcelableExtra(Intent.EXTRA_STREAM) as? Uri)?.let { return it }
+        intent.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.uri?.let { return it }
+        val keys = listOf("url", "uri", "path", "filePath", "contentUri", Intent.EXTRA_TEXT)
         for (key in keys) {
             val raw = intent.getStringExtra(key)?.takeIf { it.isNotBlank() } ?: continue
             return Uri.parse(raw)

@@ -261,3 +261,86 @@ https://www.mediatek.com/hubfs/MediaTek%20Assets/Pdfs/White_Papers/ClearMotion.p
 **Рабочий OEM MEMC backend и глобальное управление LAMPA/ViMu, YouTube и Xbox HDMI — пока не подтверждены.**
 
 Следующий решающий документ — BOM / service specification для exact module **7694-55G7A0-TB01** и точной mainboard **9K53G/55G7A**.
+
+# ADDENDUM 12 — METZ 55MUC711Z / 55MUC7000Z
+
+Дата дополнения: 29.11.2026
+
+## 12.1. Точный METZ 55MUC711Z: LG open-cell и T-CON
+
+На польской карточке запчасти с точным обозначением **METZ 55MUC711Z** указан комплект:
+- LCD/open-cell: **LG Display LC550EQC-SMA4**;
+- T-CON: **5800-T55LV1-9P20**;
+- продавец описывает телевизор с повреждённой матрицей, который включался, показывал изображение и имел подсветку.
+
+Источник: https://allegro.pl/produkt/lc550eqc-sma4-5800-t55lv1-9p20-metz-55muc711z-1d09cce9-00ed-40db-89a5-a748caf51b4b
+
+Это конкретная зацепка по точному Metz 55MUC711Z, но источник — объявление продавца запчастей, а не заводской BOM Metz. Считать его сильным независимым свидетельством можно; окончательным подтверждением заводской комплектации — нет.
+
+## 12.2. Mainboard 5800-A9K53G-0P20 в METZ
+
+Европейские каталоги запчастей указывают **5800-A9K53G-0P20** для METZ 55MUC7000Z:
+- AME/KTS дополнительно указывает номера SK705TQKPL061 / 9K53G-01HC00-0108S;
+- тип панели указан RDL550WY (LN0-0AH);
+- TVOnderdelen указывает комплект 5800-A9K53G-0P20 + 2150011ME- / 58-T55LV1-9P20 для 55MUC7000Z.
+
+Источники:
+- https://www.ame.cz/Elektronika/Dily-pro-TV-LCD-Monitory/Zakladni-deska-main-board/LCD-modul-zakladni-deska-Metz-55MUC7000Z-Main-board-5800-A9K53G-0P20-SK705TQKPL061-9K53G-01HC00-0108S-d158082543
+- https://tvonderdelen.nl/en/5800-a9k53g-0p20-2150011me-58-t55lv1-9p20-55muc7000z
+
+Для METZ 55MUC7111Z (обрати внимание: модель из официального руководства содержит две единицы подряд) также есть торговый листинг mainboard 5800-A9K53G-0P20. Это отдельная запись; модели 55MUC711Z и 55MUC7111Z автоматически не объединяем.
+
+## 12.3. Сильное совпадение с SKYWORTH 55G3A
+
+SKYWORTH 55G3A использует:
+- mainboard **5800-A9K53G-0P20 VER00.08**;
+- SoC **MT9602FAATFO**;
+- 4K panel;
+- eMMC Toshiba THGBMJG8C2LBAIL 32 GB по данным ремонтной записи.
+
+Источник:
+https://remont-aud.net/dump/lcd_pdp_tv/skyworth/skyworth_55g3a_shassi_main_board_5800_a9k53g_0p20_ver00_08/350-1-0-121041
+
+Итак, один и тот же номер mainboard встречается у SKYWORTH 55G3A и METZ 55MUC7000Z. Для Metz 55MUC711Z отдельно найдена связка LG LC550EQC-SMA4 + T-CON 5800-T55LV1-9P20. Это укрепляет общую OEM-платформенную связь семейства SKYWORTH 9K53G. Но ревизии платы, загрузчик и firmware должны быть сопоставлены отдельно.
+
+## 12.4. LG LC550EQC-SMA4 — самая интересная MEMC-зацепка
+
+Panelook для **LG Display LC550EQC-SMA4** указывает:
+- native frame rate **60 Hz**;
+- **120 Hz (60 Hz Input): Embedded MEMC Circuit**;
+- **240 Hz (60 Hz Input): Embedded MEMC Circuit**;
+- IPS, normally black, transmissive;
+- типичная контрастность 1300:1.
+
+Источник:
+https://www.panelook.com/index.php/LCD%20Monitor/LCD%20Monitor/LC550EQC-SMA4_LG_Display_55_CELL_parameter_47184.html
+
+Это интересно, поскольку именно LC550EQC-SMA4 указан для METZ 55MUC711Z. Получена конкретная аппаратная зацепка для сравнения с TESLA 7694-55G7A0-TB01.
+
+Но запись Embedded MEMC Circuit в базе панели **не доказывает**, что:
+- конкретная TESLA использует эту open-cell;
+- MEMC-схема установлена/подключена в фактическом модуле;
+- mainboard 5800-A9K53G-0P20 умеет включать её на TESLA firmware;
+- MEMC обрабатывает YouTube/DRM и HDMI Xbox.
+
+## 12.5. METZ 55MUC7000Z официально указывает 800Hz SMO
+
+Официальный лист Metz 55MUC7000Z от 11.11.2020 указывает:
+- 3840×2160;
+- display refresh **50/60 Hz**;
+- Picture technology **800Hz SMO**;
+- Android 10;
+- режимы изображения User / Standard / Sport / Vivid / Movie.
+
+Официальный PDF:
+https://metzblue.com/fileadmin/Datasheet/MUC7000/55MUC7000Z_Data__Sheet_EN.pdf
+
+В доступном официальном листе термин SMO не расшифрован и не описан как отдельная настройка MEMC. Поэтому 800Hz SMO нельзя объявить доказательством кадровой интерполяции. Это полезная зацепка: Metz продавал улучшение движения на очень близкой MT9602/9K53G-платформе; следует искать user/service manuals, где раскрывается SMO, настройки и режимы изображения.
+
+## 12.6. Обновлённая кандидатная цепочка
+
+**SKYWORTH 55G3A / METZ 55MUC7000Z / METZ 55MUC711Z → семейство 5800-A9K53G-0P20 → MT9602-class mainboard → 5800-T55LV1-9P20 T-CON → LG LC550EQC-SMA4 (для конкретного METZ 55MUC711Z по карточке запчасти).**
+
+В TESLA 55S906BUS указан **7694-55G7A0-TB01**, близкий к SKYWORTH **7694-55G7A0-TB00**. Решающий вопрос: установлена ли в TESLA та же LG LC550EQC-SMA4 или другая open-cell RDL550WY, и какой T-CON фактически стоит в TB01.
+
+Если TESLA действительно имеет LC550EQC-SMA4 и совместимый MEMC/T-CON тракт, дальнейшее исследование OEM firmware / PQ control path становится особенно перспективным. До подтверждения T-CON и mainboard нельзя прошивать Metz/Skyworth firmware или менять panel settings.

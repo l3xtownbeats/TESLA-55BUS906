@@ -103,6 +103,23 @@ private class MemcRenderer(
     private var frameIntervalNs = DEFAULT_FRAME_INTERVAL_NS
 
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
+        // A recreated EGL context invalidates every GL object name. Rebuild all
+        // resources and publish a fresh decoder Surface rather than reusing stale IDs.
+        releaseInputSurface()
+        externalTexture = 0
+        copyProgram = 0
+        motionProgram = 0
+        smoothProgram = 0
+        outputProgram = 0
+        framebuffer = 0
+        frameTextures.fill(0)
+        rawMotionTexture = 0
+        motionTexture = 0
+        hasFrame = false
+        hasPair = false
+        framePending.set(false)
+        lastTimestampNs = 0L
+
         GLES30.glDisable(GLES30.GL_DEPTH_TEST)
         GLES30.glClearColor(0f, 0f, 0f, 1f)
 

@@ -593,7 +593,40 @@ private class MemcRenderer(
                 ivec2 cell = ivec2(floor(vTexCoord * uFrameSize / uBlockSize));
                 cell = clamp(cell, ivec2(0), ivec2(uMotionSize) - ivec2(1));
                 vec4 motionData = texelFetch(uMotion, cell, 0);
-                vec2 motion = motionData.rg * 32.0 - 16.0;
+
+                // Edge-aware 3x3 vector smoothing: suppress block-to-block
+                // vector flicker inside one object, but do not average vectors
+                // across a strong foreground/background luma boundary.
+                float pixelLuma = dot(current.rgb, vec3(0.299, 0.587, 0.114));
+                vec2 motionSum = vec2(0.0);
+                float weightSum = 0.0;
+                float confidenceSum = 0.0;
+                for (int oy = -1; oy <= 1; ++oy) {
+                    for (int ox = -1; ox <= 1; ++ox) {
+                        ivec2 neighborCell = clamp(
+                            cell + ivec2(ox, oy),
+                            ivec2(0),
+                            ivec2(uMotionSize) - ivec2(1)
+                        );
+                        vec4 neighbor = texelFetch(uMotion, neighborCell, 0);
+                        vec2 neighborCenter = clamp(
+                            (vec2(neighborCell) + vec2(0.5)) * uBlockSize / uFrameSize,
+                            vec2(0.0), vec2(1.0)
+                        );
+                        vec3 neighborColor = texture(uCurrent, neighborCenter).rgb;
+                        float neighborLuma = dot(neighborColor, vec3(0.299, 0.587, 0.114));
+                        float edgeWeight = exp(-abs(pixelLuma - neighborLuma) * 18.0);
+                        float spatialWeight = (ox == 0 && oy == 0) ? 2.0 : 1.0;
+                        float weight = neighbor.b * edgeWeight * spatialWeight;
+                        motionSum += (neighbor.rg * 32.0 - 16.0) * weight;
+                        confidenceSum += neighbor.b * edgeWeight;
+                        weightSum += weight;
+                    }
+                }
+                vec2 motion = weightSum > 0.001 ? motionSum / weightSum : (motionData.rg * 32.0 - 16.0);
+                float localConfidence = weightSum > 0.001
+                    ? clamp(confidenceSum / 5.0, 0.0, 1.0)
+                    : motionData.b;
                 vec2 displacement = motion / uFrameSize;
 
                 vec4 motionWarp = mix(
@@ -615,7 +648,7 @@ private class MemcRenderer(
                     return;
                 }
 
-                float confidence = smoothstep(0.08, 0.70, motionData.b);
+                float confidence = smoothstep(0.08, 0.70, localConfidence);
                 float warpAmount = confidence * uStrength;
                 outColor = mix(nearestFrame, motionWarp, warpAmount);
             }

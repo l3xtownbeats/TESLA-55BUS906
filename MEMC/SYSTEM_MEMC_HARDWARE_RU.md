@@ -105,6 +105,29 @@
 
 **Безопасная проверка на TESLA без ADB и без Factory Menu:** на обычном LIVE TV нажать MENU и проверить путь Metz выше. Если пункт MEMC есть, сфотографировать его список настроек и отдельно проверить работу на LAMPA/ViMu, YouTube и HDMI. До тестов не считать его глобальным: доступность может зависеть от входа, HDR, частоты и игрового режима. Если пункта нет, это исключает только данный путь пользовательского меню, но не доказывает отсутствие скрытого vendor backend.
 
+## METZ MUC7 как ближайший OEM-донор 9K53G
+
+Найден более конкретный кандидат для изучения системного ПО: **METZ 55MUC7000Z**.
+
+- Каталоги запчастей указывают для него mainboard 5800-A9K53G-0P20, дополнительную маркировку 9K53G-01HC00-0108S.
+- Официальный техлист METZ 55MUC7000Z указывает Android 10, 4K, Picture technology 800Hz SMO и частоту панели 50/60 Hz. Сам документ не раскрывает SMO как MEMC и не подтверждает конкретный ME/MC backend.
+- Официальный общий Android TV manual METZ содержит MEMC UI, но не идентифицирует 55MUC7000Z в качестве точной модели.
+- Официальный MUC7 Quick Start Guide и инструкция разборки 55MUC7000Z доступны, но бинарный firmware package или сервисная схема с описанием MEMC для этой ревизии в официальной зоне загрузок не найдены.
+- Родственный Skyworth 55G3A также использует плату 5800-A9K53G-0P20 VER00.08 с MT9602FAATFO; это подтверждает семейство платформы, но не совпадение платы, open-cell и прошивки PQ с TESLA.
+
+Поэтому METZ MUC7 — **кандидат для сравнения OEM ПО**, а не готовая прошивка для установки. Если удастся получить официальный пакет именно для платы 5800-A9K53G-0P20 и подтвердить совпадение аппаратной ревизии, исследовать его следует только офлайн: извлечь vendor/system образы, сопоставить библиотеки, HAL, сервисы и PQ-конфигурацию. Ничего не прошивать на TESLA до проверки board ID, panel ID, T-CON, EDID и разделов.
+
+Ремонтный eMMC-дамп чужого 55G3A не считается безопасным firmware package: он снят с конкретного телевизора и содержит его уникальные идентификаторы и DRM-ключи. Не использовать его для записи на TESLA.
+
+Подробная фиксация источников, ограничений и плана сравнения: [METZ_DONOR_RESEARCH_RU.md](METZ_DONOR_RESEARCH_RU.md).
+
+Источники:
+- METZ 55MUC7000Z official data sheet: https://metzblue.com/fileadmin/Datasheet/MUC7000/55MUC7000Z_Data__Sheet_EN.pdf
+- METZ official MUC7 quick-start guide: https://metzblue.com/fileadmin/Support/Download/User_Manual/MUC7000/MUC7_BDA_EN.pdf
+- METZ 55MUC7000Z disassembly instructions: https://metzblue.com/fileadmin/Support/Download/Demontage/Outside_DACH/U2199_40223_00_Disassembly_55MUC7000Z.pdf
+- METZ mainboard parts listing: https://www.ame.cz/Elektronika/Dily-pro-TV-LCD-Monitory/Zakladni-deska-main-board/LCD-modul-zakladni-deska-Metz-55MUC7000Z-Main-board-5800-A9K53G-0P20-SK705TQKPL061-9K53G-01HC00-0108S-d158082543
+- Related SKYWORTH 55G3A board/SoC listing: https://remont-aud.net/dump/lcd_pdp_tv/skyworth/skyworth_55g3a_shassi_main_board_5800_a9k53g_0p20_ver00_08/350-1-0-121041
+
 ## Сверка AIDA64 с заводской идентификацией
 
 В репозитории уже есть AIDA64-отчёт с fingerprint `Tesla/SW4H_Tesla/SW4H:10/QTG3.200617.002/20220523:user/release-keys`, Android 10 и строкой платформы `m7332`. Ранее выполненный аудит сопоставил fingerprint со скриншотом «Об устройстве» TESLA S906 и заводским экраном:

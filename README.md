@@ -10,6 +10,8 @@
 - [Полный аудит спецификации](MEMC/SPECIFICATION_AUDIT_RU.md)
 - [AFR для ViMu — уменьшение cadence judder, не MEMC](MEMC/VIMU_AFR_SETUP_RU.md)
 - [Профиль возможностей](MEMC/MEMC_PROFILE.json)
-- [Read-only ADB диагностика](MEMC/collect_memc_report.bat)
+- [Read-only ADB диагностика базовых свойств](MEMC/collect_memc_report.bat)
+- [Новая расширенная проверка OEM PQ/MEMC backend](MEMC/collect_pq_backend_report.bat)
+- [Инструкция оценки результатов проверки](MEMC/PROBE_RESULTS_GUIDE_RU.md)
 
 Не используем фиктивные переключатели, недокументированные системные команды или изменения Factory Menu. RAM CLEANER не затрагивается.

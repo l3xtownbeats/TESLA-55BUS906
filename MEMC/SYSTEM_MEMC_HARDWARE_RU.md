@@ -37,6 +37,25 @@
 4. Руководство некоторых Metz Android TV содержит системный пункт MEMC. Связь OEM-семейства Metz/Skyworth с частью номеров плат TESLA — повод исследовать vendor software, но не доказательство наличия backend в TESLA.
 5. Factory Menu `MEMC LD run led — Off` не подтверждена как управление интерполяцией. Не менять её.
 
+## Дополнительная сверка по официальной спецификации TESLA 55S906BUS
+
+В опубликованном производителем листе спецификаций для TESLA 55S906BUS (документ от 24.12.2020) указаны:
+
+- Android TV 10, 2 ГБ RAM, 16 ГБ storage, Cortex-A53 Quad Core 1.5 GHz и Mali-G52;
+- Native Refresh Rate — 60 Hz;
+- в перечне функций изображения перечислены Noise Reduction и MPEG Reduction, но отдельная MEMC не указана.
+
+Официальная страница MediaTek MT9602 также указывает Max Refresh Rate 60 Hz, 4K60 decode, AI-PQ и AI-AQ, но не перечисляет MEMC как функцию этого SoC. Отсутствие функции в рекламной спецификации не является доказательством отсутствия скрытого/неактивированного блока; это лишь снижает вероятность штатного MEMC backend. Поэтому решение принимается только после проверки exact BSP, vendor-компонентов и аппаратной ревизии.
+
+### Неоднозначность номера шасси
+
+В открытой ремонтной базе для модели TESLA 55S906BUS опубликована запись \`9K53K\` с панелью \`RDL550WY\`. В материалах этого проекта по заводскому экрану указано \`9K53G / 55G7A\` и модуль \`7694-55G7A0-TB01\`. Запись ремонтного каталога не является официальным сервисным документом и может описывать другую ревизию/партию. Не заменять заводскую идентификацию на \`9K53K\` без проверки наклейки mainboard, маркировки PCB и шлейфа панели. В отчёте аудита нужно зафиксировать все обнаруженные идентификаторы, не сводя их к одному предположительному варианту.
+
+Источники:
+- TESLA 55S906BUS official specification sheet: https://tesla.info/wp-content/uploads/2021/04/Tesla-TV-55S906BUS-specifications-ENG.pdf
+- MediaTek MT9602 product specification: https://www.mediatek.com/products/pentonic/mt9602
+- Third-party repair-catalog entry for TESLA 55S906BUS / chassis 9K53K: https://remont-aud.net/dump/lcd_pdp_tv/po_shassi/tesla_55s906bus_shassi_main_board_9k53k/335-1-0-150809
+
 ## План реализации
 
 ### Этап A — доказать наличие аппаратного backend

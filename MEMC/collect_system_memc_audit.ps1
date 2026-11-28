@@ -16,7 +16,7 @@ function Write-Section([string]$Name) {
 function Run-Adb([string]$Name, [string[]]$AdbArguments) {
     Write-Section $Name
     try {
-        $output = & $script:adb -s $Target @Args 2>&1
+        $output = & $script:adb -s $Target @AdbArguments 2>&1
         $code = $LASTEXITCODE
         if ($null -ne $output) {
             Add-Content -LiteralPath $report -Value ($output | Out-String -Width 4096)

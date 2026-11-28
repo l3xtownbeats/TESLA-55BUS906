@@ -1,5 +1,5 @@
 {
-  "schema_version": 2,
+  "schema_version": 3,
   "device": {
     "commercial_model": "TESLA 55S906BUS",
     "service_model": "Tesla S906",
@@ -11,129 +11,63 @@
     "panel_version": "7694-55G7A0-TB01_V003_20200813",
     "pq_version": "SKY_7694-55G7A0-TB01_V001_20200713",
     "factory_menu": "V0.0.6",
-    "panel_native_resolution": "3840x2160",
-    "panel_native_refresh_rate_hz": 60,
-    "aida_android_display_mode": "1920x1080@60Hz",
-    "note": "AIDA64 and service-menu screenshots show the same Android build fingerprint. The 1080p AIDA display mode must not be confused with physical panel resolution."
+    "native_resolution": "3840x2160",
+    "native_refresh_rate_hz": 60
   },
   "feature": "MEMC",
-  "scope": "global_display_pipeline",
-  "implementation_status": "not_confirmed_hardware_or_oem_backend",
+  "requested_scope": "global_display_pipeline",
+  "status": "not_implemented_hardware_capability_unconfirmed",
   "effective_now": false,
-  "requested_target_profiles_apply_only_after_backend_verified": true,
-  "backend": {
-    "soc": "MediaTek MT9602 (identified by factory firmware/version; confirm silicon marking only via service documentation/board inspection)",
-    "official_vendor_memc_claim": "not listed on MediaTek MT9602 product specification",
-    "hardware_memc_confirmed": false,
-    "oem_control_interface_confirmed": false,
-    "factory_menu_observation": {
-      "label": "MEMC LD run led",
-      "photographed_state": "Off",
-      "interpretation": "ambiguous factory-menu item; not established as frame-interpolation control",
-      "safe_action": "do not change until exact service documentation/backend is confirmed"
+  "facts": {
+    "tesla_spec_lists_memc": false,
+    "mt9602_official_spec_lists_memc": false,
+    "mt9602_official_spec_lists_4k60_video": true,
+    "factory_menu_item": {
+      "name": "MEMC LD run led",
+      "observed_state": "Off",
+      "verified_as_frame_interpolation_control": false,
+      "action": "do_not_change"
     },
-    "do_not_fake_enabled_state": true
+    "android_media_quality_framework_minimum": "Android 16",
+    "current_android_api": 29
   },
   "ui": {
     "memc": {
-      "options": [
-        "Выкл.",
-        "Авто",
-        "Вкл."
-      ],
-      "default": "Выкл."
+      "status": "unavailable_until_backend_verified",
+      "options": [],
+      "show_enabled_state": false
     },
-    "motion_smoothing": {
-      "options": [
-        "Низкая",
-        "Средняя",
-        "Высокая"
-      ],
-      "default": "Средняя"
-    },
-    "pan_compensation": {
-      "options": [
-        "Выкл.",
-        "Вкл."
-      ],
-      "default": "Выкл."
-    },
-    "camera_rotation_compensation": {
-      "options": [
-        "Выкл.",
-        "Вкл."
-      ],
-      "default": "Выкл."
-    },
-    "judder_reduction": {
-      "options": [
-        "Выкл.",
-        "Авто",
-        "Максимум"
-      ],
-      "default": "Авто"
-    },
-    "artifact_protection": {
-      "options": [
-        "Вкл."
-      ],
-      "default": "Вкл."
-    },
-    "load_control": {
-      "options": [
-        "Автоматический"
-      ],
-      "default": "Автоматический"
+    "afr": {
+      "status": "supported_by_vimu_on_compatible_display_modes",
+      "not_memc": true
     }
   },
-  "profiles": {
+  "practical_profiles": {
     "lampa_vimu": {
-      "label": "LAMPA + ViMu Player",
-      "target_only": true,
-      "memc": "Авто",
-      "motion_smoothing": "Средняя",
-      "pan_compensation": "Вкл.",
-      "camera_rotation_compensation": "Вкл.",
-      "judder_reduction": "Авто",
-      "artifact_protection": "Вкл.",
-      "load_control": "Автоматический"
+      "actual_feature": "AFR",
+      "action": "Check ViMu Settings > Diagnostics; enable auto display refresh rate switch only if multiple rates exist for a resolution",
+      "expectation": "May remove 3:2 pulldown judder for 23.976/24 fps; does not interpolate frames"
     },
     "lampa_torrserve_vimu": {
-      "label": "LAMPA + TorrServe + ViMu Player",
-      "target_only": true,
-      "memc": "Авто",
-      "motion_smoothing": "Средняя",
-      "pan_compensation": "Вкл.",
-      "camera_rotation_compensation": "Вкл.",
-      "judder_reduction": "Авто",
-      "artifact_protection": "Вкл.",
-      "load_control": "Автоматический"
+      "actual_feature": "AFR",
+      "action": "Same as LAMPA + ViMu if playback actually renders in ViMu",
+      "expectation": "May remove cadence judder; no generated frames"
     },
     "youtube": {
-      "label": "YouTube",
-      "target_only": true,
-      "memc": "Авто",
-      "motion_smoothing": "Средняя",
-      "pan_compensation": "Вкл.",
-      "camera_rotation_compensation": "Вкл.",
-      "judder_reduction": "Авто",
-      "artifact_protection": "Вкл.",
-      "load_control": "Автоматический"
+      "actual_feature": "none_verified",
+      "action": "ViMu AFR does not control YouTube"
     },
     "xbox_hdmi": {
-      "label": "Xbox через HDMI",
-      "target_only": true,
-      "memc": "Выкл.",
-      "motion_smoothing": "Низкая",
-      "pan_compensation": "Выкл.",
-      "camera_rotation_compensation": "Выкл.",
-      "judder_reduction": "Выкл.",
-      "artifact_protection": "Вкл.",
-      "load_control": "Автоматический",
-      "low_latency_priority": true,
-      "note": "Prioritize Game Mode and low input latency. MEMC/interpolation may delay controller response."
+      "actual_feature": "game_mode_only",
+      "action": "Use TV Game picture mode if available; keep processing minimal",
+      "low_latency_priority": true
     }
   },
-  "fallback_policy": "If the read-only probe does not discover a verified hardware MEMC backend and OEM control interface, leave the TV picture pipeline untouched and report MEMC as unavailable/unconfirmed. Never emulate a global MEMC toggle with a placebo setting or persistent CPU/GPU interpolation process.",
-  "ram_cleaner_impact": "none"
+  "no_go": {
+    "do_not_write_guessed_settings_keys": true,
+    "do_not_write_sysfs_without_exact_documentation": true,
+    "do_not_toggle_factory_menu_MEMC_LD_run_led": true,
+    "do_not_run_4k_software_interpolation_in_background": true,
+    "do_not_affect_ram_cleaner": true
+  }
 }

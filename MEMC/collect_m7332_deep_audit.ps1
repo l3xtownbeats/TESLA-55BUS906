@@ -3,7 +3,7 @@ param(
     [string]$OutputDirectory
 )
 
-# TESLA 55S906BUS / MStar M7332 — focused deep PQ/MEMC audit.
+# TESLA 55S906BUS / MStar M7332 - focused deep PQ/MEMC audit.
 # TV-side operations: ADB shell read commands and adb pull only.
 # No settings writes, setprop, root, sysfs writes, NVRAM, Factory Menu,
 # firmware flashing, package installation, or file pushes are performed.
@@ -151,7 +151,7 @@ try {
         throw "Устройство не опознано как TESLA S906 / SW4H. Аудит остановлен без сбора."
     }
 
-    $script:Report.Add("TESLA 55S906BUS / MStar M7332 — DEEP READ-ONLY PQ/MEMC AUDIT")
+    $script:Report.Add("TESLA 55S906BUS / MStar M7332 - DEEP READ-ONLY PQ/MEMC AUDIT")
     $script:Report.Add("Collected: " + (Get-Date -Format o))
     $script:Report.Add("ADB serial: <REDACTED>")
     $script:Report.Add("Model: " + (Redact-Text $model $script:Serial))

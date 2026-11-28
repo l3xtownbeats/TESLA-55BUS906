@@ -113,7 +113,7 @@ private class MemcRenderer(
         GLES30.glGenTextures(1, names, 0)
         externalTexture = names[0]
         GLES30.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, externalTexture)
-        setTextureParameters(GLES30.GL_TEXTURE_EXTERNAL_OES)
+        setTextureParameters(GLES11Ext.GL_TEXTURE_EXTERNAL_OES)
 
         val st = SurfaceTexture(externalTexture)
         st.setDefaultBufferSize(frameWidth, frameHeight)
@@ -253,6 +253,7 @@ private class MemcRenderer(
             GLES30.GL_FRAMEBUFFER, GLES30.GL_COLOR_ATTACHMENT0,
             GLES30.GL_TEXTURE_2D, targetTexture, 0
         )
+        checkFramebuffer("decoded frame")
         GLES30.glViewport(0, 0, frameWidth, frameHeight)
         GLES30.glUseProgram(copyProgram)
         bindExternalTexture(copyProgram, "uFrame", externalTexture, GLES30.GL_TEXTURE_EXTERNAL_OES, 0)
@@ -267,6 +268,7 @@ private class MemcRenderer(
             GLES30.GL_FRAMEBUFFER, GLES30.GL_COLOR_ATTACHMENT0,
             GLES30.GL_TEXTURE_2D, motionTexture, 0
         )
+        checkFramebuffer("motion field")
         GLES30.glViewport(0, 0, motionWidth, motionHeight)
         GLES30.glUseProgram(motionProgram)
         bind2dTexture(motionProgram, "uPrevious", frameTextures[previousIndex], 0)
@@ -305,6 +307,14 @@ private class MemcRenderer(
         GLES30.glUniform1f(GLES30.glGetUniformLocation(outputProgram, "uStrength"), level / 10f)
         GLES30.glUniform1i(GLES30.glGetUniformLocation(outputProgram, "uMemcEnabled"), if (interpolate) 1 else 0)
         drawQuad(outputProgram)
+    }
+
+    private fun checkFramebuffer(label: String) {
+        val result = GLES30.glCheckFramebufferStatus(GLES30.GL_FRAMEBUFFER)
+        if (result != GLES30.GL_FRAMEBUFFER_COMPLETE) {
+            Log.e(TAG, "Framebuffer incomplete ($label): 0x${Integer.toHexString(result)}")
+            status("GPU framebuffer error: $label")
+        }
     }
 
     private fun bindExternalTexture(program: Int, name: String, texture: Int, target: Int, unit: Int) {

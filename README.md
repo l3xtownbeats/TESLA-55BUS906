@@ -20,3 +20,9 @@
 - [Инструкция оценки результатов проверки](MEMC/PROBE_RESULTS_GUIDE_RU.md)
 
 Не используем фиктивные переключатели, недокументированные системные команды или изменения Factory Menu. RAM CLEANER не затрагивается.
+
+## Experimental Android MEMC player
+
+- [MEMC Android TV app — architecture, build and limitations](MEMC/ANDROID_APP_RU.md)
+
+The app branch contains an experimental Media3 player with a GPU frame-interpolation pipeline for movies. It is not yet validated on the TESLA 55S906BUS itself and does not change the global TV picture pipeline.

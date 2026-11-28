@@ -1,5 +1,5 @@
 {
-  "schema_version": 3,
+  "schema_version": 5,
   "device": {
     "commercial_model": "TESLA 55S906BUS",
     "service_model": "Tesla S906",
@@ -69,5 +69,33 @@
     "do_not_toggle_factory_menu_MEMC_LD_run_led": true,
     "do_not_run_4k_software_interpolation_in_background": true,
     "do_not_affect_ram_cleaner": true
+  },
+  "implementation_status": "global_memc_not_supported_by_confirmed_board_specification",
+  "evidence": {
+    "related_g7a_service_spec": {
+      "chassis": "9K54B-55G7A",
+      "solution": "MT9602_G7A",
+      "target_market": "South America",
+      "product_size_inches": 55,
+      "cpu": "Cortex-A53 x4 1.5GHz",
+      "gpu": "Mali-G52",
+      "ram_gb": 2,
+      "memc": "No",
+      "exact_match_to_user_board": false,
+      "note": "Strong related-platform evidence; user's factory screen identifies 9K53G/55G7A, so exact-revision proof is still required."
+    }
+  },
+  "global_requirement": {
+    "sources": [
+      "LAMPA + ViMu",
+      "YouTube built-in app",
+      "Xbox HDMI"
+    ],
+    "genuine_memc_requires": "Motion estimation/compensation hardware plus vendor driver and source-independent TV video pipeline",
+    "android_app_can_process_hdmi": false,
+    "backend_confirmed": false,
+    "full_memc_possible_now": false,
+    "safe_current_alternative": "ViMu AFR for films only, if multiple display modes are exposed",
+    "ram_cleaner_impact": "none"
   }
 }

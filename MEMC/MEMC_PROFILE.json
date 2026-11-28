@@ -18,8 +18,9 @@
     "panel_cell_technology": "IPS if LG LC550EQC-SMA4; ADS if BOE HV550QUB-F70; exact open-cell installed in TESLA 7694-55G7A0-TB01 unknown",
     "panel_evidence_note": "BOE HV550QUB-F70 Rev2.0 ADS cell is associated with RDL550WY in another TV model/chassis; do not assume same cell revision or supplier in this TESLA unit. LG Display is not confirmed.",
     "oem_platform_family": "Very strong Skyworth OEM/ODM linkage: TESLA Panel Version 7694-55G7A0-TB01; Skyworth parts table lists near-identical 7694-55G7A0-TB00 supplied by SKYWORTH-RGB. Core/Board 9K53G/55G7A and SKY_ PQ/AQ naming also align. Exact TB00/TB01 BOM equivalence unconfirmed.",
-    "panel_memc_evidence": "Panelook lists embedded MEMC circuit on specific LG LC550EQC-SMA4 and BOE HV550QUB-F70 Rev2.0 open-cell variants for 120Hz from 60Hz input. Related end-product SKYWORTH 9K54B-55G7A/MT9602_G7A spec explicitly says MEMC No. Therefore panel-cell specification alone is not proof of active MEMC in TESLA.",
-    "panel_model_correction": "HV550QUB-F70 is a BOE Technology Group ADS cell (not HKC), according to Panelook and BOE Rev.P2 datasheet; exact installed TESLA cell still requires label/BOM."
+    "panel_memc_evidence": "Panelook lists an embedded-MEMC/120Hz-from-60Hz entry for HV550QUB-F70 Rev2.0, but its page carries a disclaimer that listed specifications may be inaccurate. The available BOE HV550QUB-F70 Rev.P2 manufacturer product specification (2020-05-21) describes ADS, 8-bit+FRC, V-by-One input with integrated V-by-One Rx/CEDS Tx, and a TCON; it does not specify a MEMC motion-estimation/interpolation feature. Closely related Skyworth 9K54B-55G7A/MT9602_G7A documentation identifies the same BOE HV550QUB-F70 cell, 50/60Hz refresh, T-CON not built into the open cell, and explicitly MEMC No. Therefore Panelook's catalog row is not proof of a usable MEMC engine in this TESLA; exact 9K53G/55G7A BOM still requires confirmation.",
+    "panel_model_correction": "HV550QUB-F70 is a BOE Technology Group ADS cell (not HKC), according to Panelook and BOE Rev.P2 datasheet; exact installed TESLA cell still requires label/BOM.",
+    "panel_memc_evidence_status": "conflicting_secondary_catalog_entry; manufacturer_cell_spec_does_not_document_MEMC; adjacent_9K54B_product_spec_says_MEMC_No"
   },
   "feature": "MEMC",
   "requested_scope": "global_display_pipeline",
@@ -89,7 +90,19 @@
       "ram_gb": 2,
       "memc": "No",
       "exact_match_to_user_board": false,
-      "note": "Strong related-platform evidence; user's factory screen identifies 9K53G/55G7A, so exact-revision proof is still required."
+      "note": "The 9K54B document is not the user's exact 9K53G/55G7A revision, but is a close MT9602/G7A relative and specifies the same BOE HV550QUB-F70 cell, MEMC No, 50/60Hz, and no T-CON built into the open cell.",
+      "panel_model": "BOE HV550QUB-F70",
+      "panel_refresh_hz": "50/60",
+      "tcon_built_into_open_cell": false
+    },
+    "boe_hv550qub_f70_datasheet": {
+      "document": "HV550QUB-F70 Product Specification, Rev.P2, 2020-05-21, Wuhan BOE Optoelectronics Technology Co., Ltd.",
+      "resolution": "3840x2160",
+      "color_depth": "8-bit + FRC",
+      "technology": "ADS",
+      "interface": "51-pin V-by-One input; datasheet block diagram describes integrated V-by-One Rx and CEDS Tx",
+      "memc_feature_specified": false,
+      "note": "The optical table includes a 120Hz measurement condition, but the specification does not document a motion-estimation/interpolation engine or user-controllable MEMC mode. Panelook's separate embedded-MEMC entry remains unverified against the BOE spec."
     }
   },
   "global_requirement": {

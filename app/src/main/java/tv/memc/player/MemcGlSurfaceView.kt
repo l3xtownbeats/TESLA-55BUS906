@@ -86,6 +86,7 @@ private class MemcRenderer(
     private var motionTexture = 0
     private var frameWidth = 1920
     private var frameHeight = 1080
+    private var blockSize = 16
     private var motionWidth = 120
     private var motionHeight = 68
     private var motionMipLevel = 6
@@ -214,8 +215,9 @@ private class MemcRenderer(
 
         frameWidth = newWidth
         frameHeight = newHeight
-        motionWidth = (frameWidth + BLOCK_SIZE - 1) / BLOCK_SIZE
-        motionHeight = (frameHeight + BLOCK_SIZE - 1) / BLOCK_SIZE
+        blockSize = if (frameWidth >= 2560 || frameHeight >= 1440) 32 else 16
+        motionWidth = (frameWidth + blockSize - 1) / blockSize
+        motionHeight = (frameHeight + blockSize - 1) / blockSize
         motionMipLevel = 0
         var mipDimension = max(motionWidth, motionHeight)
         while (mipDimension > 1) {
@@ -255,7 +257,7 @@ private class MemcRenderer(
         hasPair = false
         lastTimestampNs = 0L
         frameIntervalNs = DEFAULT_FRAME_INTERVAL_NS
-        status("Видеорежим: ${frameWidth}×${frameHeight}. Ожидаю кадры.")
+        status("Видеорежим: ${frameWidth}×${frameHeight}, блок анализа ${blockSize}×${blockSize}. Ожидаю кадры.")
     }
 
     fun releaseInputSurface() {
@@ -295,7 +297,7 @@ private class MemcRenderer(
         bind2dTexture(motionProgram, "uPrevious", frameTextures[previousIndex], 0)
         bind2dTexture(motionProgram, "uCurrent", frameTextures[currentIndex], 1)
         GLES30.glUniform2f(GLES30.glGetUniformLocation(motionProgram, "uFrameSize"), frameWidth.toFloat(), frameHeight.toFloat())
-        GLES30.glUniform1f(GLES30.glGetUniformLocation(motionProgram, "uBlockSize"), BLOCK_SIZE.toFloat())
+        GLES30.glUniform1f(GLES30.glGetUniformLocation(motionProgram, "uBlockSize"), blockSize.toFloat())
         drawQuad(motionProgram)
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, motionTexture)
@@ -325,7 +327,7 @@ private class MemcRenderer(
         bind2dTexture(outputProgram, "uMotion", motionTexture, 2)
         GLES30.glUniform2f(GLES30.glGetUniformLocation(outputProgram, "uFrameSize"), frameWidth.toFloat(), frameHeight.toFloat())
         GLES30.glUniform2f(GLES30.glGetUniformLocation(outputProgram, "uMotionSize"), motionWidth.toFloat(), motionHeight.toFloat())
-        GLES30.glUniform1f(GLES30.glGetUniformLocation(outputProgram, "uBlockSize"), BLOCK_SIZE.toFloat())
+        GLES30.glUniform1f(GLES30.glGetUniformLocation(outputProgram, "uBlockSize"), blockSize.toFloat())
         GLES30.glUniform1f(GLES30.glGetUniformLocation(outputProgram, "uProgress"), progress)
         GLES30.glUniform1f(GLES30.glGetUniformLocation(outputProgram, "uStrength"), level / 10f)
         GLES30.glUniform1f(GLES30.glGetUniformLocation(outputProgram, "uMotionMipLevel"), motionMipLevel.toFloat())
@@ -372,7 +374,6 @@ private class MemcRenderer(
 
     companion object {
         private const val TAG = "MEMC.GL"
-        private const val BLOCK_SIZE = 16
         private const val DEFAULT_FRAME_INTERVAL_NS = 41_666_667L
         private const val MIN_FRAME_INTERVAL_NS = 8_000_000L
         private const val MAX_FRAME_INTERVAL_NS = 500_000_000L
@@ -460,9 +461,11 @@ private class MemcRenderer(
                     outColor = vec4(0.5, 0.5, 0.0, 0.0);
                     return;
                 }
+                float inner = uBlockSize * 0.22;
+                float outer = uBlockSize * 0.78;
                 vec2 sampleOffsets[4] = vec2[4](
-                    vec2(3.5, 3.5), vec2(12.5, 3.5),
-                    vec2(3.5, 12.5), vec2(12.5, 12.5)
+                    vec2(inner, inner), vec2(outer, inner),
+                    vec2(inner, outer), vec2(outer, outer)
                 );
 
                 float bestCost = 1.0e6;

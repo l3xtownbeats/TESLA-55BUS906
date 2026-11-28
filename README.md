@@ -21,3 +21,6 @@
 - [Инструкция оценки результатов проверки](MEMC/PROBE_RESULTS_GUIDE_RU.md)
 
 Не используем фиктивные переключатели, недокументированные системные команды или изменения Factory Menu. RAM CLEANER не затрагивается.
+
+- [Глубокий read-only аудит MediaTek HIDL / vendor PQ / MStar M7332](MEMC/collect_m7332_deep_audit.ps1)
+- [Руководство по интерпретации результатов глубокого PQ/MEMC аудита](MEMC/PROBE_RESULTS_GUIDE_RU.md)

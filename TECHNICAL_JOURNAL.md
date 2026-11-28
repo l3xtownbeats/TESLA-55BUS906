@@ -731,3 +731,171 @@ Vulkan properties не дают RAM Cleaner права вмешиваться в
 - Metz generic Android TV MEMC manual — путь меню был проверен владельцем на Tesla, пункт не найден: https://metzblue.com/fileadmin/Support/Download/User_Manual/U1899_40139_05_Android_GB.pdf
 
 **Итог раздела 17:** по последнему отчёту владельца основная ожидаемая панель — BOE HV550QUB-F70 Rev2.0 ADS 60 Hz, кандидатный T-CON — 5800-T55BF7-0P00 VER00.02, платформа — MT9602 / семейство SKYWORTH 9K53G. Пользовательский пункт MEMC в прошивке Tesla отсутствует. Реальный глобальный MEMC для LAMPA/ViMu, YouTube и Xbox HDMI на текущей плате не подтверждён; не создавать имитацию переключателя и не выдавать DI Film Mode/AFR/Noise Reduction за MEMC.
+
+
+---
+
+## 17. Полный дополнительный отчёт владельца: Tesla 55S906BUS / серия S906
+
+**Дата записи:** 2026-11-29  
+**Источник:** дополнительный отчёт владельца, собранный по русскоязычным и зарубежным ресурсам (Россия, Сербия, Черногория, США, сервисные каталоги).  
+**Статус:** сохранён как отдельный исследовательский слой. Утверждения, которые пока не подтверждены маркировкой конкретного экземпляра или первичным документом, помечены как сведения из отчёта/рабочие версии.
+
+### 17.1. Идентификация бренда и OEM
+
+- Tesla Appliances — сербский бренд, связанный с Comtrade Group (Белград); не имеет отношения к Tesla, Inc. / электромобилям.
+- Телевизоры S906 позиционируются как Android TV 10 с фронтальной звуковой панелью.
+- В отчёте владельца фактическая ODM-платформа отнесена к Skyworth.
+- Главный идентификатор платы, указанный в отчёте: **5800-A9K53G-0P20 VER00.08**, дата маркировки 02.09.2020, сопутствующие номера NO12406-000941-003/004.
+- Для экземпляра TESLA ранее считан сервисный идентификатор **Core/Board 9K53G / 55G7A**, Panel Version **7694-55G7A0-TB01_V003_20200813**, PQ Version **SKY_7694-55G7A0-TB01_V001_20200713**.
+- В одной сервисной базе для TESLA 55S906BUS указано шасси **9K53K**. Это расходится с прочитанным на конкретном телевизоре 9K53G/55G7A; сохраняем обе записи как потенциально разные ревизии/ошибки каталога, не сводим в одно обозначение.
+- Skyworth приобрела телевизионное направление Metz; модели Metz MUC7 рассматриваются как полезные OEM-аналоги, но не как автоматические доноры прошивок.
+
+### 17.2. Матрица и подсветка — версия из отчёта владельца
+
+Основная указанная версия LCD-cell:
+- **BOE HV550QUB-F70 Rev.2.0**;
+- технология a-Si TFT-LCD / ADS (IPS-подобная, не VA);
+- 55 дюймов, 3840×2160 RGB, 16:9;
+- 60 Hz native;
+- 10-bit with FRC / 1.07 billion colours (по приведённым спецификациям);
+- цветовой охват около 73% NTSC;
+- native contrast около 1200:1;
+- response time около 8 ms GtG;
+- viewing angles около 178°/178°;
+- anti-glare haze ~1%, hard coating 3H;
+- активная область около 1209.6 × 680.4 mm;
+- CEDS 120-pin для Rev.2.0; в материалах по другим ревизиям встречается V-by-One;
+- 6 source COF drivers.
+
+**Ключевая поправка изготовителя:** HV550QUB-F70 относится к **BOE**, а не HKC. Если это точная ячейка установленной панели, корректно указывать BOE Technology Group. Но сам отчёт владельца — не фотография наклейки open-cell, поэтому точную ячейку TESLA всё ещё нужно подтвердить по BOM/маркировке конкретного экземпляра.
+
+Предыдущие поиски выявили RDL550WY как альтернативный внутренний код сборки/семейства модуля. В других телевизорах RDL550WY может комплектоваться разными open-cell (в том числе LG LC550EQC-SMA4 или BOE HV550QUB-F70). Поэтому RDL550WY не является точной моделью стекла и не опровергает/не подтверждает BOE HV550QUB-F70 для TESLA без номера cell на наклейке.
+
+Подсветка в отчёте:
+- Direct LED;
+- комплект/ветка **5800-W55000-GP00 VER02.00**, дата 27.05.2020;
+- родственные модели/сборки: Skyworth 55A20, Panasonic TH-55HX750MF / TH-55JX650W, Chimei TL-55R700, Sanlux/Sampo SMT-55GA5, Metz 55MUC8001Z;
+- упоминаются маркировки светополос LD0-70J и 5835-W55000-L/RP10;
+- около 5 планок, 9 LED на планку, LED 3 V — по каталогам совместимых деталей, не как подтверждённая разборкой конфигурация конкретного экземпляра.
+
+### 17.3. Видео, HDR и изображение
+
+Владелец приводит следующие значения:
+- UHD 3840×2160, 60 Hz;
+- HDR10 и HLG; Dolby Vision не считать подтверждённым по финальной спецификации;
+- яркость 350 cd/m² по финальному листу Tesla; ранний листинг Multicom упоминает 250 cd/m²;
+- динамический контраст до 9788:1 в спецификации; native contrast open-cell около 1200:1;
+- режимы User / Standard / Sport / Vivid / Game;
+- ручные регулировки яркости, контраста, резкости, цвета, оттенка, температуры, размера изображения;
+- Noise Reduction и MPEG Noise Reduction;
+- масштабы Auto / 16:9 / 4:3 / Panorama / Zoom / P2P.
+
+Разница между 9788:1 и 1200:1 объясняется тем, что первое — заявленный динамический контраст телевизора, а второе — типичный native-контраст LCD-cell. Это не взаимозаменяемые параметры.
+
+### 17.4. Электроника и программное обеспечение
+
+По отчёту владельца:
+- CPU: 4 × ARM Cortex-A53 до 1.5 GHz;
+- GPU: ARM Mali-G52;
+- RAM: 2 GB;
+- storage: 16 GB;
+- SoC/платформа: MediaTek MT9602;
+- Android TV 10 / API 29;
+- Google Play Store / Games / Movies & TV, Chromecast built-in, Google Assistant;
+- Bluetooth, Wi-Fi 802.11 a/b/g/n/ac, Miracast, DLNA, Ethernet;
+- Time Shift, Hotel Mode, LCN, sleep timer, multi-language OSD;
+- USB playback codecs/formats и NTFS read-only — по спецификациям/ритейл-листингам; наличие заявленного формата не гарантирует аппаратное ускорение любого файла/profile/bitrate.
+
+Отдельное противоречивое маркетплейс-утверждение о Amlogic T968 у некоторых родственных Skyworth-моделей не переносится на TESLA: для данного телевизора сервисная идентификация и прошивка указывают MT9602, а спецификация Tesla — Cortex-A53 1.5 GHz / Mali-G52.
+
+### 17.5. Звук, тюнеры и интерфейсы
+
+В отчёте владельца записано:
+- фронтальная интегрированная звуковая панель / soundbar;
+- 2 × 12 W (24 W total) как финальная спецификация; ранние листинги указывали 2 × 10 W;
+- Dolby Processing, DTS Studio Sound, EQ, Standard/Movie/Music/Sports;
+- DVB-T/T2, DVB-C, DVB-S/S2, analog, RF + LNB, CI+;
+- 3 × HDMI (2.0 согласно основной спецификации, отдельные листы указывают mixed 1.4/2.0), CEC, ARC;
+- 2 × USB 2.0;
+- LAN RJ-45, Wi-Fi 5, Bluetooth, optical SPDIF;
+- headphone 3.5 mm jack по финальной спецификации отсутствует, несмотря на противоречивые магазины;
+- composite AV есть, Component/VGA/SCART/USB 3.0 отсутствуют;
+- VESA 200 × 200 mm;
+- питание 100–240 V, 50/60 Hz; operating consumption до 150 W; standby <0.5 W;
+- размеры около 1229 × 758 × 210 mm с подставкой; около 1229 × 749 × 75 mm без неё; вес около 12.3 kg; packaging 1336 × 828 × 150 mm.
+
+### 17.6. Аналоги и платформенная семья, указанные владельцем
+
+| Модель | Совпадение/родство из отчёта | Осторожность |
+|---|---|---|
+| Skyworth 55G3A / 50G3A | mainboard 5800-A9K53G-0P20, Android TV 10, MT9602 family | проверить точную ревизию PCB, panel и firmware |
+| Skyworth 55A20 | корпус/саундбар и ветка подсветки | общая подсветка не доказывает общую основную плату |
+| Metz 55MUC7111Z | заявлено совпадение платы 5800-A9K53G-0P20 | точные PCB revision, NAND/eMMC contents и panel variant проверять отдельно |
+| Metz 55MUC7000Z | каталоги указывают 5800-A9K53G-0P20 и T-CON family | не смешивать модели MUC7000Z / MUC711Z / MUC7111Z |
+| Realme RMV2005 | в отчёте указан 5800-A9K53G-0P20 | проверить PCB revision и panel/tuner BOM |
+| Harper 58U770TS | смежная ревизия 5800-A9K53G-1PXX | 1PXX не равно 0P20 |
+| Skyworth 55G2A | упоминается RDL550WY | mainboard/panel details отличаются |
+
+Дополнительная связь Metz/Skyworth:
+- Metz TV business перешёл к Skyworth;
+- обнаружен совместный Quick Start Guide **G3A-9K5_G MUC7**;
+- Metz 55MUC7000Z parts catalog lists **5800-A9K53G-0P20**;
+- в карточке запчасти для Metz 55MUC711Z указываются LG LC550EQC-SMA4 + T-CON 5800-T55LV1-9P20;
+- официальная спецификация Metz 55MUC7000Z указывает **800Hz SMO** при физической частоте 50/60 Hz; это не является само по себе доказательством MEMC.
+
+### 17.7. Сервис и ремонт — ограничения взаимозаменяемости
+
+В отчёте упомянуты recovery image около 919 MB для родственного шасси 9K53K, а также сервисные процедуры и PANEL SETTING на родственных платформах.
+
+**Важное ограничение журнала:** утверждение, что прошивки и eMMC dumps Tesla/Skyworth полностью взаимозаменяемы, нельзя считать общим правилом. Перед любым ремонтом/прошивкой необходимо сверить:
+- PCB part number и revision;
+- SoC exact marking;
+- panel module / open-cell;
+- tuner, Wi-Fi/BT module, remote pairing;
+- bootloader / partition layout;
+- PQ/AQ/panel calibration;
+- HDCP/Widevine keys, serials, MAC addresses.
+
+Чужие eMMC dumps могут содержать индивидуальные ключи, серийные и сетевые идентификаторы и калибровки. Не записывать чужой dump в TESLA только по совпадению номера семейства платы.
+
+### 17.8. MEMC — значение отчёта для текущей разработки
+
+Новые данные владельца усиливают направление исследования SKYWORTH/METZ, но пока не дают основания включить MEMC без подтверждения реального backend.
+
+1. Указанная LCD-cell **BOE HV550QUB-F70 Rev.2.0** имеет отдельные Panelook listings с упоминанием embedded MEMC circuit для 120 Hz from 60 Hz input. Это потенциальная возможность конкретной open-cell, не гарантия конечного телевизора.
+2. Сервисная спецификация близкого SKYWORTH 9K54B-55G7A / MT9602_G7A указывает MEMC No. Это отрицательное свидетельство для соседнего проекта, но не точная TESLA 9K53G/55G7A ревизия.
+3. Официальное общее руководство Metz Android TV содержит раздел 8.2.5 Motion Compensation (MEMC) и путь MENU → More → Settings → TV Settings → Advanced Video → MEMC. Пользователь проверил аналогичный путь на TESLA и сообщил, что такого пункта **нет**. Следовательно, Metz UI нельзя непосредственно использовать в текущей TESLA прошивке.
+4. Metz 55MUC7000Z 800Hz SMO — не доказательство MEMC без расшифровки SMO и документации backend.
+5. Следующие реальные доказательные шаги: подтвердить фактическую маркировку mainboard и T-CON TESLA; найти service manual/BOM exact 7694-55G7A0-TB01; проверить vendor PQ service/API и mapping video/HDMI pipeline. Все команды только read-only, пока не получена документация.
+6. До обнаружения и теста backend UI не должен показывать MEMC On. Для Xbox приоритет — минимальная задержка; желаемый профиль по умолчанию MEMC Off.
+
+### 17.9. Режимы, разъёмы и вторичные сведения — расхождения
+
+Сохранены как конкурирующие значения, требующие сверки с официальным листом конкретного рынка:
+- яркость 350 vs 250 cd/m²;
+- звук 2×12 vs 2×10 W;
+- 3 HDMI mixed 1.4/2.0 vs all 2.0 in some retailers;
+- динамический contrast 9788:1 vs native 1200:1;
+- Dolby Vision у раннего Multicom listing vs absence in final Tesla sheet;
+- headphone mini-jack in selected retail listings vs “Headphone: No” in official sheet;
+- chassis code 9K53K in one repair database vs 9K53G/55G7A in this unit’s service menu.
+
+### 17.10. Основные источники, перечисленные в отчёте владельца
+
+- Tesla official site/specification and S906 user manual: https://tesla.info/
+- DNS product listings / DNS Club reviews: https://dns-shop.ru/ and https://club.dns-shop.ru/
+- Multicom Montenegro: https://multicom.me/
+- MediaTek MT9602: https://www.mediatek.com/products/pentonic/mt9602
+- Panelook BOE HV550QUB-F70 Rev.2.0: https://www.panelook.com/
+- SKYWORTH 9K54B-55G7A service data: https://www.scribd.com/document/782358819/Manual-Service-9K54B-2
+- SKYWORTH LCM documents: https://www.scribd.com/document/813057560/Skyworth-1st-Order-2021-CX-55UD961-Panel-Specification-7694-55G3A0-KL02
+- METZ Android TV MEMC manual: https://metzblue.com/fileadmin/Support/Download/User_Manual/U1899_40139_05_Android_GB.pdf
+- METZ 55MUC7000Z datasheet: https://metzblue.com/fileadmin/Datasheet/MUC7000/55MUC7000Z_Data__Sheet_EN.pdf
+- Repair/parts catalogues (Remont-AUD, AME, TVOnderdelen, MXMEE, Meryosab) — use as component leads, not as manufacturer BOM.
+
+### 17.11. Итог записи
+
+Этот отчёт добавлен как **полная дополнительная сводка владельца по TESLA 55S906BUS / S906**. Он расширяет журнал данными о бренде, OEM-производстве, плате 5800-A9K53G-0P20, BOE HV550QUB-F70 Rev.2.0, Direct LED, аудио, tuner, I/O, аналогах SKYWORTH/METZ/Realme/Harper и сервисных сведениях.
+
+Вопрос MEMC остаётся открытым. Сочетание BOE panel listings, Metz MEMC manual и родственных SKYWORTH/METZ плат — основание продолжать поиск OEM-видеобэкенда, но не разрешение записывать чужие прошивки или неизвестные T-CON/UART registers.

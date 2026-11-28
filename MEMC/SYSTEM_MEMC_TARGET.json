@@ -79,6 +79,28 @@
       "displayed_value": "Off",
       "confirmed_as_frame_interpolation_control": false,
       "action": "Do not toggle without exact service documentation."
+    },
+    "metz_muc7000z_donor": {
+      "model": "METZ 55MUC7000Z",
+      "candidate_mainboard": "5800-A9K53G-0P20",
+      "reported_board_marking": "9K53G-01HC00-0108S",
+      "board_listing_source_type": "third-party spare-parts catalogs",
+      "exact_tesla_pcb_revision_match": false,
+      "official_picture_technology": "800Hz SMO",
+      "official_native_refresh_hz": "50/60",
+      "official_os": "Android 10",
+      "smо_definition_as_memc_confirmed": false,
+      "generic_metz_android_tv_manual_has_memc_ui": true,
+      "exact_muc7000z_manual_contains_memc_confirmation": false,
+      "official_firmware_package_found": false,
+      "intended_use": "offline_vendor_software_and_hal_comparison_only",
+      "flash_to_tesla_allowed": false,
+      "status": "promising_oem_donor_unverified"
+    },
+    "mt9602_public_source_audit": {
+      "exact_tv_bsp_found": false,
+      "exact_9k53g_memc_provider_found": false,
+      "unrelated_mobile_mtk_4_19_pq_sources_usable_for_tesla": false
     }
   },
   "safety": {

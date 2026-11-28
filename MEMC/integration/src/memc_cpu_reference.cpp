@@ -54,8 +54,8 @@ static Motion search(const Nv12View& a, const Nv12View& b,
 bool interpolate_midpoint_nv12(const Nv12View& first,
                                const Nv12View& second,
                                Nv12Buffer* out,
-                               int block_size=8,
-                               int search_radius=8) {
+                               int block_size,
+                               int search_radius) {
     if (!out || !first.y || !second.y || !first.uv || !second.uv ||
         first.width != second.width || first.height != second.height ||
         first.width <= 0 || first.height <= 0 ||

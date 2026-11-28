@@ -39,6 +39,7 @@ static tesla_memc_hw_status probe_verified(
 
     const uint32_t required =
         TESLA_MEMC_CAP_GLOBAL_VIDEO_PIPELINE |
+        TESLA_MEMC_CAP_ANDROID_VIDEO |
         TESLA_MEMC_CAP_HARDWARE_ME_MC |
         TESLA_MEMC_CAP_LOW_CPU_GPU_LOAD;
 

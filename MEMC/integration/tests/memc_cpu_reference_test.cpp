@@ -63,15 +63,16 @@ static void test_horizontal_translation() {
 static void test_quarter_time_translation() {
     const int w=64,h=48,shift=4;
     std::vector<uint8_t> y0(size_t(w)*h), y1(size_t(w)*h);
-    std::vector<uint8_t> uv(size_t(w)*(h/2),128);
+    std::vector<uint8_t> uv0(size_t(w)*(h/2),16), uv1(size_t(w)*(h/2),240);
     for (int j=0;j<h;++j) for (int i=0;i<w;++i) {
         y0[size_t(j)*w+i]=pattern(i,j);
         y1[size_t(j)*w+i]=pattern(std::max(0,i-shift),j);
     }
-    tesla_memc::Nv12View a{y0.data(),uv.data(),w,h,w,w};
-    tesla_memc::Nv12View b{y1.data(),uv.data(),w,h,w,w};
+    tesla_memc::Nv12View a{y0.data(),uv0.data(),w,h,w,w};
+    tesla_memc::Nv12View b{y1.data(),uv1.data(),w,h,w,w};
     tesla_memc::Nv12Buffer out;
     assert(tesla_memc::interpolate_at_nv12(a,b,&out,1,4,8,6));
+    assert(out.uv[0]==72);
     uint64_t error=0;
     unsigned count=0;
     for (int j=8;j<h-8;++j) for (int i=16;i<w-16;++i) {

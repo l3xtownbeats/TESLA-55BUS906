@@ -1,0 +1,490 @@
+package tv.memc.player
+
+import android.content.Context
+import android.graphics.SurfaceTexture
+import android.opengl.GLES30
+import android.opengl.GLSurfaceView
+import android.opengl.Matrix
+import android.util.Log
+import android.view.Surface
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.nio.FloatBuffer
+import java.util.concurrent.atomic.AtomicBoolean
+import javax.microedition.khronos.egl.EGLConfig
+import javax.microedition.khronos.opengles.GL10
+import kotlin.math.max
+import kotlin.math.min
+
+class MemcGlSurfaceView(context: Context) : GLSurfaceView(context) {
+    var onSurfaceReady: ((Surface) -> Unit)? = null
+    var onRendererStatus: ((String) -> Unit)? = null
+    private val memcRenderer = MemcRenderer(
+        requestRender = { requestRender() },
+        surfaceReady = { onSurfaceReady?.invoke(it) },
+        status = { onRendererStatus?.invoke(it) }
+    )
+
+    init {
+        setEGLContextClientVersion(3)
+        preserveEGLContextOnPause = true
+        setRenderer(memcRenderer)
+        renderMode = RENDERMODE_CONTINUOUSLY
+        isFocusable = true
+    }
+
+    fun setMemcStrength(level: Int) {
+        memcRenderer.strength = level.coerceIn(0, 10)
+    }
+
+    fun setVideoSize(width: Int, height: Int) {
+        if (width <= 0 || height <= 0) return
+        memcRenderer.requestedWidth = width.coerceAtMost(3840)
+        memcRenderer.requestedHeight = height.coerceAtMost(2160)
+        queueEvent { memcRenderer.applyVideoSize() }
+    }
+
+    fun releaseInputSurface() {
+        queueEvent { memcRenderer.releaseInputSurface() }
+    }
+}
+
+private class MemcRenderer(
+    private val requestRender: () -> Unit,
+    private val surfaceReady: (Surface) -> Unit,
+    private val status: (String) -> Unit
+) : GLSurfaceView.Renderer {
+    @Volatile var strength: Int = 5
+    @Volatile var requestedWidth: Int = 1920
+    @Volatile var requestedHeight: Int = 1080
+
+    private val framePending = AtomicBoolean(false)
+    private val transform = FloatArray(16)
+    private val quad = floatBuffer(floatArrayOf(
+        -1f, -1f, 0f, 0f,
+         1f, -1f, 1f, 0f,
+        -1f,  1f, 0f, 1f,
+         1f,  1f, 1f, 1f
+    ))
+
+    private var surfaceTexture: SurfaceTexture? = null
+    private var decoderSurface: Surface? = null
+    private var externalTexture = 0
+    private var copyProgram = 0
+    private var motionProgram = 0
+    private var outputProgram = 0
+    private var framebuffer = 0
+    private val frameTextures = IntArray(2)
+    private var motionTexture = 0
+    private var frameWidth = 1920
+    private var frameHeight = 1080
+    private var motionWidth = 120
+    private var motionHeight = 68
+    private var screenWidth = 1
+    private var screenHeight = 1
+    private var currentIndex = 0
+    private var previousIndex = 0
+    private var hasFrame = false
+    private var hasPair = false
+    private var lastTimestampNs = 0L
+    private var arrivalTimeNs = 0L
+    private var frameIntervalNs = DEFAULT_FRAME_INTERVAL_NS
+
+    override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
+        GLES30.glDisable(GLES30.GL_DEPTH_TEST)
+        GLES30.glClearColor(0f, 0f, 0f, 1f)
+
+        val extensions = GLES30.glGetString(GLES30.GL_EXTENSIONS).orEmpty()
+        val version = GLES30.glGetString(GLES30.GL_VERSION).orEmpty()
+        if (!extensions.contains("GL_OES_EGL_image_external_essl3")) {
+            status("GPU: нет GL_OES_EGL_image_external_essl3. Видеодекодирование через GPU-текстуру недоступно.")
+            return
+        }
+
+        copyProgram = linkProgram(VERTEX_SHADER, COPY_EXTERNAL_SHADER)
+        motionProgram = linkProgram(VERTEX_SHADER, MOTION_SHADER)
+        outputProgram = linkProgram(VERTEX_SHADER, OUTPUT_SHADER)
+        if (copyProgram == 0 || motionProgram == 0 || outputProgram == 0) {
+            status("Ошибка компиляции GPU-шейдеров. MEMC не запущена.")
+            return
+        }
+
+        val names = IntArray(1)
+        GLES30.glGenTextures(1, names, 0)
+        externalTexture = names[0]
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_EXTERNAL_OES, externalTexture)
+        setTextureParameters(GLES30.GL_TEXTURE_EXTERNAL_OES)
+
+        val st = SurfaceTexture(externalTexture)
+        st.setDefaultBufferSize(frameWidth, frameHeight)
+        st.setOnFrameAvailableListener {
+            framePending.set(true)
+            requestRender()
+        }
+        surfaceTexture = st
+        decoderSurface = Surface(st)
+
+        GLES30.glGenFramebuffers(1, names, 0)
+        framebuffer = names[0]
+        applyVideoSize()
+
+        val gpuName = GLES30.glGetString(GLES30.GL_RENDERER).orEmpty()
+        status("GPU: $gpuName · $version. Графический конвейер MEMC подготовлен.")
+        decoderSurface?.let(surfaceReady)
+    }
+
+    override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
+        screenWidth = max(1, width)
+        screenHeight = max(1, height)
+        GLES30.glViewport(0, 0, screenWidth, screenHeight)
+    }
+
+    override fun onDrawFrame(gl: GL10?) {
+        if (copyProgram == 0 || outputProgram == 0) {
+            GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
+            return
+        }
+
+        if (framePending.getAndSet(false)) {
+            try {
+                surfaceTexture?.updateTexImage()
+                surfaceTexture?.getTransformMatrix(transform)
+                val timestamp = surfaceTexture?.timestamp ?: 0L
+
+                if (!hasFrame) {
+                    currentIndex = 0
+                    previousIndex = 0
+                    hasFrame = true
+                } else {
+                    previousIndex = currentIndex
+                    currentIndex = 1 - currentIndex
+                    hasPair = true
+                    if (timestamp > 0L && lastTimestampNs > 0L) {
+                        val delta = timestamp - lastTimestampNs
+                        if (delta in MIN_FRAME_INTERVAL_NS..MAX_FRAME_INTERVAL_NS) {
+                            frameIntervalNs = delta
+                        }
+                    }
+                }
+                lastTimestampNs = timestamp
+                arrivalTimeNs = System.nanoTime()
+                copyDecoderFrameToTexture(frameTextures[currentIndex])
+                if (hasPair) estimateMotion()
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed to latch decoded frame", e)
+                status("Ошибка получения кадра из видеодекодера: ${e.message ?: "unknown"}")
+            }
+        }
+
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
+        GLES30.glViewport(0, 0, screenWidth, screenHeight)
+        GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
+        if (!hasFrame) return
+
+        val level = strength
+        val interpolate = level > 0 && hasPair
+        val progress = if (interpolate) {
+            ((System.nanoTime() - arrivalTimeNs).toDouble() / frameIntervalNs.toDouble())
+                .toFloat().coerceIn(0f, 1f)
+        } else {
+            1f
+        }
+        drawOutput(interpolate, progress, level)
+    }
+
+    fun applyVideoSize() {
+        val newWidth = requestedWidth.coerceIn(16, 3840)
+        val newHeight = requestedHeight.coerceIn(16, 2160)
+        if (newWidth == frameWidth && newHeight == frameHeight && frameTextures[0] != 0) return
+
+        frameWidth = newWidth
+        frameHeight = newHeight
+        motionWidth = (frameWidth + BLOCK_SIZE - 1) / BLOCK_SIZE
+        motionHeight = (frameHeight + BLOCK_SIZE - 1) / BLOCK_SIZE
+        if (surfaceTexture != null) {
+            surfaceTexture?.setDefaultBufferSize(frameWidth, frameHeight)
+        }
+
+        if (frameTextures[0] != 0) GLES30.glDeleteTextures(2, frameTextures, 0)
+        if (motionTexture != 0) GLES30.glDeleteTextures(1, intArrayOf(motionTexture), 0)
+        GLES30.glGenTextures(2, frameTextures, 0)
+        for (texture in frameTextures) {
+            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, texture)
+            setTextureParameters(GLES30.GL_TEXTURE_2D)
+            GLES30.glTexImage2D(
+                GLES30.GL_TEXTURE_2D, 0, GLES30.GL_RGBA8,
+                frameWidth, frameHeight, 0, GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, null
+            )
+        }
+
+        val names = IntArray(1)
+        GLES30.glGenTextures(1, names, 0)
+        motionTexture = names[0]
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, motionTexture)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_NEAREST)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_NEAREST)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_CLAMP_TO_EDGE)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE)
+        GLES30.glTexImage2D(
+            GLES30.GL_TEXTURE_2D, 0, GLES30.GL_RGBA8,
+            motionWidth, motionHeight, 0, GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, null
+        )
+
+        hasFrame = false
+        hasPair = false
+        lastTimestampNs = 0L
+        frameIntervalNs = DEFAULT_FRAME_INTERVAL_NS
+        status("Видеорежим: ${frameWidth}×${frameHeight}. Ожидаю кадры.")
+    }
+
+    fun releaseInputSurface() {
+        try {
+            surfaceTexture?.setOnFrameAvailableListener(null)
+            surfaceTexture?.release()
+            decoderSurface?.release()
+        } catch (_: Exception) { }
+        surfaceTexture = null
+        decoderSurface = null
+    }
+
+    private fun copyDecoderFrameToTexture(targetTexture: Int) {
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, framebuffer)
+        GLES30.glFramebufferTexture2D(
+            GLES30.GL_FRAMEBUFFER, GLES30.GL_COLOR_ATTACHMENT0,
+            GLES30.GL_TEXTURE_2D, targetTexture, 0
+        )
+        GLES30.glViewport(0, 0, frameWidth, frameHeight)
+        GLES30.glUseProgram(copyProgram)
+        bindExternalTexture(copyProgram, "uFrame", externalTexture, GLES30.GL_TEXTURE_EXTERNAL_OES, 0)
+        GLES30.glUniformMatrix4fv(GLES30.glGetUniformLocation(copyProgram, "uTexMatrix"), 1, false, transform, 0)
+        drawQuad(copyProgram)
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
+    }
+
+    private fun estimateMotion() {
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, framebuffer)
+        GLES30.glFramebufferTexture2D(
+            GLES30.GL_FRAMEBUFFER, GLES30.GL_COLOR_ATTACHMENT0,
+            GLES30.GL_TEXTURE_2D, motionTexture, 0
+        )
+        GLES30.glViewport(0, 0, motionWidth, motionHeight)
+        GLES30.glUseProgram(motionProgram)
+        bind2dTexture(motionProgram, "uPrevious", frameTextures[previousIndex], 0)
+        bind2dTexture(motionProgram, "uCurrent", frameTextures[currentIndex], 1)
+        GLES30.glUniform2f(GLES30.glGetUniformLocation(motionProgram, "uFrameSize"), frameWidth.toFloat(), frameHeight.toFloat())
+        GLES30.glUniform1f(GLES30.glGetUniformLocation(motionProgram, "uBlockSize"), BLOCK_SIZE.toFloat())
+        drawQuad(motionProgram)
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
+    }
+
+    private fun drawOutput(interpolate: Boolean, progress: Float, level: Int) {
+        val aspect = frameWidth.toFloat() / frameHeight.toFloat()
+        val screenAspect = screenWidth.toFloat() / screenHeight.toFloat()
+        val viewportWidth: Int
+        val viewportHeight: Int
+        if (aspect > screenAspect) {
+            viewportWidth = screenWidth
+            viewportHeight = (screenWidth / aspect).toInt().coerceAtLeast(1)
+        } else {
+            viewportHeight = screenHeight
+            viewportWidth = (screenHeight * aspect).toInt().coerceAtLeast(1)
+        }
+        GLES30.glViewport(
+            (screenWidth - viewportWidth) / 2,
+            (screenHeight - viewportHeight) / 2,
+            viewportWidth, viewportHeight
+        )
+        GLES30.glUseProgram(outputProgram)
+        bind2dTexture(outputProgram, "uPrevious", frameTextures[previousIndex], 0)
+        bind2dTexture(outputProgram, "uCurrent", frameTextures[currentIndex], 1)
+        bind2dTexture(outputProgram, "uMotion", motionTexture, 2)
+        GLES30.glUniform2f(GLES30.glGetUniformLocation(outputProgram, "uFrameSize"), frameWidth.toFloat(), frameHeight.toFloat())
+        GLES30.glUniform2f(GLES30.glGetUniformLocation(outputProgram, "uMotionSize"), motionWidth.toFloat(), motionHeight.toFloat())
+        GLES30.glUniform1f(GLES30.glGetUniformLocation(outputProgram, "uBlockSize"), BLOCK_SIZE.toFloat())
+        GLES30.glUniform1f(GLES30.glGetUniformLocation(outputProgram, "uProgress"), progress)
+        GLES30.glUniform1f(GLES30.glGetUniformLocation(outputProgram, "uStrength"), level / 10f)
+        GLES30.glUniform1i(GLES30.glGetUniformLocation(outputProgram, "uMemcEnabled"), if (interpolate) 1 else 0)
+        drawQuad(outputProgram)
+    }
+
+    private fun bindExternalTexture(program: Int, name: String, texture: Int, target: Int, unit: Int) {
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE0 + unit)
+        GLES30.glBindTexture(target, texture)
+        GLES30.glUniform1i(GLES30.glGetUniformLocation(program, name), unit)
+    }
+
+    private fun bind2dTexture(program: Int, name: String, texture: Int, unit: Int) {
+        bindExternalTexture(program, name, texture, GLES30.GL_TEXTURE_2D, unit)
+    }
+
+    private fun drawQuad(program: Int) {
+        quad.position(0)
+        GLES30.glEnableVertexAttribArray(0)
+        GLES30.glVertexAttribPointer(0, 2, GLES30.GL_FLOAT, false, 16, quad)
+        quad.position(2)
+        GLES30.glEnableVertexAttribArray(1)
+        GLES30.glVertexAttribPointer(1, 2, GLES30.GL_FLOAT, false, 16, quad)
+        GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
+        GLES30.glDisableVertexAttribArray(0)
+        GLES30.glDisableVertexAttribArray(1)
+    }
+
+    private fun setTextureParameters(target: Int) {
+        GLES30.glTexParameteri(target, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR)
+        GLES30.glTexParameteri(target, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR)
+        GLES30.glTexParameteri(target, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_CLAMP_TO_EDGE)
+        GLES30.glTexParameteri(target, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE)
+    }
+
+    companion object {
+        private const val TAG = "MEMC.GL"
+        private const val BLOCK_SIZE = 16
+        private const val DEFAULT_FRAME_INTERVAL_NS = 41_666_667L
+        private const val MIN_FRAME_INTERVAL_NS = 8_000_000L
+        private const val MAX_FRAME_INTERVAL_NS = 500_000_000L
+
+        private fun floatBuffer(values: FloatArray): FloatBuffer =
+            ByteBuffer.allocateDirect(values.size * 4)
+                .order(ByteOrder.nativeOrder())
+                .asFloatBuffer()
+                .apply { put(values); position(0) }
+
+        private fun compileShader(type: Int, source: String): Int {
+            val shader = GLES30.glCreateShader(type)
+            GLES30.glShaderSource(shader, source)
+            GLES30.glCompileShader(shader)
+            val status = IntArray(1)
+            GLES30.glGetShaderiv(shader, GLES30.GL_COMPILE_STATUS, status, 0)
+            if (status[0] == 0) {
+                Log.e(TAG, "Shader compile failed: ${GLES30.glGetShaderInfoLog(shader)}")
+                GLES30.glDeleteShader(shader)
+                return 0
+            }
+            return shader
+        }
+
+        private fun linkProgram(vertex: String, fragment: String): Int {
+            val vs = compileShader(GLES30.GL_VERTEX_SHADER, vertex)
+            val fs = compileShader(GLES30.GL_FRAGMENT_SHADER, fragment)
+            if (vs == 0 || fs == 0) return 0
+            val program = GLES30.glCreateProgram()
+            GLES30.glAttachShader(program, vs)
+            GLES30.glAttachShader(program, fs)
+            GLES30.glBindAttribLocation(program, 0, "aPosition")
+            GLES30.glBindAttribLocation(program, 1, "aTexCoord")
+            GLES30.glLinkProgram(program)
+            GLES30.glDeleteShader(vs)
+            GLES30.glDeleteShader(fs)
+            val status = IntArray(1)
+            GLES30.glGetProgramiv(program, GLES30.GL_LINK_STATUS, status, 0)
+            if (status[0] == 0) {
+                Log.e(TAG, "Program link failed: ${GLES30.glGetProgramInfoLog(program)}")
+                GLES30.glDeleteProgram(program)
+                return 0
+            }
+            return program
+        }
+
+        private const val VERTEX_SHADER = """#version 300 es
+            layout(location=0) in vec2 aPosition;
+            layout(location=1) in vec2 aTexCoord;
+            out vec2 vTexCoord;
+            void main() {
+                gl_Position = vec4(aPosition, 0.0, 1.0);
+                vTexCoord = aTexCoord;
+            }
+        """
+
+        private const val COPY_EXTERNAL_SHADER = """#version 300 es
+            #extension GL_OES_EGL_image_external_essl3 : require
+            precision highp float;
+            uniform samplerExternalOES uFrame;
+            uniform mat4 uTexMatrix;
+            in vec2 vTexCoord;
+            out vec4 outColor;
+            void main() {
+                vec2 uv = (uTexMatrix * vec4(vTexCoord, 0.0, 1.0)).xy;
+                outColor = texture(uFrame, uv);
+            }
+        """
+
+        private const val MOTION_SHADER = """#version 300 es
+            precision highp float;
+            uniform sampler2D uPrevious;
+            uniform sampler2D uCurrent;
+            uniform vec2 uFrameSize;
+            uniform float uBlockSize;
+            in vec2 vTexCoord;
+            out vec4 outColor;
+
+            float luma(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
+
+            void main() {
+                vec2 origin = floor(gl_FragCoord.xy) * uBlockSize;
+                vec2 sampleOffsets[4] = vec2[4](
+                    vec2(3.5, 3.5), vec2(12.5, 3.5),
+                    vec2(3.5, 12.5), vec2(12.5, 12.5)
+                );
+                float bestCost = 1.0e6;
+                vec2 bestMotion = vec2(0.0);
+
+                for (int dy = -4; dy <= 4; ++dy) {
+                    for (int dx = -4; dx <= 4; ++dx) {
+                        float cost = 0.0;
+                        for (int i = 0; i < 4; ++i) {
+                            vec2 p0 = clamp((origin + sampleOffsets[i]) / uFrameSize, vec2(0.0), vec2(1.0));
+                            vec2 p1 = clamp((origin + sampleOffsets[i] + vec2(float(dx), float(dy))) / uFrameSize, vec2(0.0), vec2(1.0));
+                            float a = luma(texture(uPrevious, p0).rgb);
+                            float b = luma(texture(uCurrent, p1).rgb);
+                            cost += abs(a - b) * 0.25;
+                        }
+                        if (cost < bestCost) {
+                            bestCost = cost;
+                            bestMotion = vec2(float(dx), float(dy));
+                        }
+                    }
+                }
+
+                float confidence = exp(-bestCost * 9.0);
+                outColor = vec4((bestMotion + vec2(4.0)) / 8.0, confidence, 1.0);
+            }
+        """
+
+        private const val OUTPUT_SHADER = """#version 300 es
+            precision highp float;
+            uniform sampler2D uPrevious;
+            uniform sampler2D uCurrent;
+            uniform sampler2D uMotion;
+            uniform vec2 uFrameSize;
+            uniform vec2 uMotionSize;
+            uniform float uBlockSize;
+            uniform float uProgress;
+            uniform float uStrength;
+            uniform int uMemcEnabled;
+            in vec2 vTexCoord;
+            out vec4 outColor;
+
+            void main() {
+                vec4 current = texture(uCurrent, vTexCoord);
+                if (uMemcEnabled == 0) {
+                    outColor = current;
+                    return;
+                }
+
+                ivec2 cell = ivec2(floor(vTexCoord * uFrameSize / uBlockSize));
+                cell = clamp(cell, ivec2(0), ivec2(uMotionSize) - ivec2(1));
+                vec4 motionData = texelFetch(uMotion, cell, 0);
+                vec2 motion = motionData.rg * 8.0 - 4.0;
+                vec2 displacement = (motion / uFrameSize) * uStrength;
+                vec4 simpleBlend = mix(texture(uPrevious, vTexCoord), current, uProgress);
+                vec4 motionWarp = mix(
+                    texture(uPrevious, vTexCoord - displacement * uProgress),
+                    texture(uCurrent, vTexCoord + displacement * (1.0 - uProgress)),
+                    uProgress
+                );
+                float warpWeight = motionData.b * uStrength;
+                outColor = mix(simpleBlend, motionWarp, warpWeight);
+            }
+        """
+    }
+}

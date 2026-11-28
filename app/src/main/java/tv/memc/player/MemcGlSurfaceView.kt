@@ -3,8 +3,8 @@ package tv.memc.player
 import android.content.Context
 import android.graphics.SurfaceTexture
 import android.opengl.GLES30
+import android.opengl.GLES11Ext
 import android.opengl.GLSurfaceView
-import android.opengl.Matrix
 import android.util.Log
 import android.view.Surface
 import java.nio.ByteBuffer
@@ -112,7 +112,7 @@ private class MemcRenderer(
         val names = IntArray(1)
         GLES30.glGenTextures(1, names, 0)
         externalTexture = names[0]
-        GLES30.glBindTexture(GLES30.GL_TEXTURE_EXTERNAL_OES, externalTexture)
+        GLES30.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, externalTexture)
         setTextureParameters(GLES30.GL_TEXTURE_EXTERNAL_OES)
 
         val st = SurfaceTexture(externalTexture)

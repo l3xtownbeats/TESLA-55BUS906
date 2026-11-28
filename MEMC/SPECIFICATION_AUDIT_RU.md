@@ -168,3 +168,22 @@ MEMC LD run led — Off
 4. MediaTek MT9602: https://www.mediatek.com/products/pentonic/mt9602
 5. MediaTek MT9612 (для сравнения, MEMC официально заявлена): https://www.mediatek.com/products/pentonic/mt9612
 6. Обсуждение одноимённого пункта Factory Menu на другой модели Skyworth: https://4pda.to/forum/index.php?showtopic=917584&st=1120
+
+## 9. Дополнительная проверка MT9602 и доступной альтернативы
+
+Официальная страница MediaTek перечисляет для MT9602 Cortex-A53, Mali-G52 2EE MC1, максимум 2 ГБ памяти, вывод 4K60, декодирование AV1/AVS2/HEVC/VP9/H.264/SHVC и фирменные AI-PQ/AI-AQ. В открытом перечне функций MEMC не заявлена. Отсутствие в перечне не является доказательством отсутствия любого внутреннего блока, но не даёт документированного API для включения интерполяции.
+
+Сторонняя спецификация Hisense 40A4K/32A4K на MT9602 прямо указывает «MEMC: No». Это другие модели и другая реализация, поэтому это дополнительное свидетельство ограничений данной платформы в массовых телевизорах, но не окончательное доказательство для TESLA.
+
+В официальной спецификации TESLA 55S906BUS панель имеет нативные 60 Гц. В разделе изображения перечислены режимы User/Standard/Sport/Vivid/Game, регулировки, Noise Reduction и MPEG Reduction; MEMC не перечислена.
+
+Google указывает, что стандартизированный Android TV Media Quality framework вводится начиная с Android 16. У этого телевизора Android 10/API 29, поэтому новый API не является готовым способом управления MEMC.
+
+Практическая альтернатива для фильмов: официальная документация ViMu подтверждает AFR (автоматическую подстройку частоты дисплея под частоту видео) на совместимых устройствах. Режимы проверяются в ViMu → Настройки → Диагностика. Если для одного разрешения доступно несколько частот, можно включить «Включить автоматическое переключение частоты обновления экрана». Это может устранить 3:2 pulldown judder при 23,976/24 fps на 60 Гц, но не синтезирует промежуточные кадры и не является MEMC.
+
+Источники:
+- MediaTek MT9602: https://www.mediatek.com/products/pentonic/mt9602
+- TESLA 55S906BUS, официальная спецификация: https://tesla.info/wp-content/uploads/2021/04/Tesla-TV-55S906BUS-specifications-ENG.pdf
+- Hisense A4K specification (другие модели на MT9602, MEMC отсутствует): https://d7rh5s3nxmpy4.cloudfront.net/CMP7249/files/13/FP0101R118.pdf
+- Android TV Media Quality framework: https://developer.android.com/training/tv/mqf
+- ViMu, официальная документация AFR: https://ru.vimu.tv/ru/documentation/

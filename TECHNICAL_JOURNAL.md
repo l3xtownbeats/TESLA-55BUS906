@@ -532,3 +532,97 @@ AIDA64 снимки подтверждают Vulkan API 1.1.117, driver 21.0.0, 
 - Не использовать Battery provider temperature 42,4 °C как надёжный датчик температуры.
 - Не использовать Bluetooth/сеть/Vulkan/OpenGL feature flags для завершения system processes.
 - В рабочем режиме приоритет — непрерывное декодирование текущего фильма, звук и сеть; освободить память вторично, не ценой остановки плеера или аппаратного конвейера.
+
+
+## 16. Расширенная сводка AIDA64, переданная владельцем (дополнение)
+
+Владелец передал дополнительную сводную TXT-выжимку с уточнёнными группами функций, инструкциями CPU, кодеками и лимитами Vulkan. Ниже сохранены новые числовые итоги и подробности, не заменяющие исходные фотоснимки.
+
+### 16.1. Итоги системных функций
+
+- В сводке AIDA64 указано **44 feature flags**: 21 аппаратная, 20 программных, 3 прочие.
+- Среди hardware flags названы audio output, Bluetooth / Bluetooth LE, Ethernet, gamepad, HDMI-CEC, USB host, Wi-Fi, Wi-Fi Direct, wake lock, camera-related features и другие.
+- Среди software flags названы Leanback, app widgets, file-based encryption, picture-in-picture, WebView, backup, input methods, voice recognizers и другие.
+- Владелец отмечает file-based encryption и verified boot как объявленные возможности прошивки.
+- Указание `nrdp.modelgroup` может быть связано с интеграцией Netflix / Netflix Runtime Device Platform, но не является доказательством сертификации Netflix или наличия конкретного DRM-уровня.
+
+Feature flags означают декларацию возможностей платформы, а не обязательное наличие подключённого устройства. Отсутствие `android.software.live_tv` в отчёте AIDA64 не доказывает отсутствие встроенного TV input в прошивке; фактические TV Input / tuner службы нужно определять по пакетам и сервисам.
+
+### 16.2. Уточнение CPU
+
+- CPU: 4 × Cortex-A53 r0p4.
+- Диапазон в снимках: 1150–1550 МГц.
+- ISA: ARMv8-A; Android userspace 32-bit (`armv8l`, `armeabi-v7a` / `armeabi`).
+- Владелец дополнительно перечислил NEON, AES, SHA1, SHA2 и CRC32.
+- Ядро 64-bit capable, но программная среда Android, показанная AIDA64, 32-битная.
+
+### 16.3. OpenGL ES — счётчик расширений
+
+Владелец сообщает **98 расширений OpenGL ES**. В расширенной выжимке упомянуты следующие группы:
+- EGL images / external textures;
+- ETC1, ETC2 и ASTC;
+- texture storage, texture view, texture buffer, cube map arrays;
+- geometry / tessellation shader и GPU shader5;
+- YUV target, sRGB, multisampled render-to-texture;
+- robustness, debug, protected textures, multiview и parallel shader compile.
+
+Точный список 98 расширений следует считать приложением к TXT-отчёту AIDA64; в Markdown-журнале он не дублируется полностью, поскольку часть имён на фотографиях мелкая и требует проверки по экспортированному TXT.
+
+### 16.4. Сетевые параметры
+
+Дополнительная выжимка уточняет:
+- Wi-Fi 5 ГГц, частота 5785 МГц, канал 117;
+- negotiated link rate 300 Мбит/с;
+- RSSI −59 дБм;
+- Wi-Fi Direct поддерживается, Wi-Fi Aware не поддерживается;
+- IPv4/IPv6, шлюз, DNS и DHCP присутствовали в интерфейсе AIDA64.
+
+SSID, BSSID, IPv4/IPv6, шлюз и DNS опущены из публичного журнала как частные сведения локальной сети. Скорость 300 Мбит/с — скорость соединения PHY, а не измеренная полезная пропускная способность передачи фильма.
+
+### 16.5. Battery provider и 42,4 °C
+
+Владелец указывает, что у телевизора сетевое питание и нет аккумулятора, поэтому Li-ion / 100% / charging / 45 V / mAh показания являются фиктивными значениями battery provider.
+
+Температура 42,4 °C отображалась в том же разделе. До подтверждения через thermal zones, `dumpsys thermalservice` или датчики sysfs она остаётся **непроверенной температурой**; использовать её для термозащиты или управления RAM Cleaner нельзя.
+
+### 16.6. Сводный реестр кодеков владельца
+
+Сводка указывает следующие счётчики:
+- vendor / «аппаратные» аудио: 8;
+- vendor / «аппаратные» видео: 12;
+- software аудио: 16;
+- software видео: 6;
+- encoder components: 8.
+
+Среди video компонентов указан `OMX.MS.AV1.Decoder` (`video/av01`), а также H.263, HEVC, MPEG-2, MPEG-4, VC-1, VP8 и VP9. Указание `video/avc` для AV1 в одной строке выжимки неоднозначно и не принимается как корректный MIME для AV1.
+
+**Оговорка:** vendor namespace `OMX.MS.*` — веский признак платформенного компонента, но не окончательное доказательство аппаратного ускорения. Для подтверждения hardware/software статуса следует проверить `MediaCodecInfo.isHardwareAccelerated()` / `isSoftwareOnly()` и реальные capabilities (profiles/levels, размер, bitrate) на работающем Android 10. Первые строки списка в фотографиях частично обрезаны, поэтому количество и перечень могут быть неполными.
+
+### 16.7. Vulkan — числовая сводка владельца
+
+В дополнение записаны:
+- Vulkan API 1.1.117, driver 21.0.0, integrated GPU Mali-G52;
+- reported memory 1 724 548 КБ;
+- image limits: 1D 16384; 2D 8192×8192; 3D 4096³; cube 8192×8192; layers 256;
+- buffer limits: texel 65536; uniform 65536; storage 268435456; push constants 256 bytes; buffer-image granularity 4 KB;
+- descriptors: max bound descriptor sets 4; per-stage samplers 128, uniform buffers 12, storage buffers 35, sampled images 16, storage images 8, input attachments 4; max per-stage resources 83;
+- vertex: attributes 16, bindings 16, offset 2047, stride 2048, output components 128;
+- tessellation: generation level 64, patch size 32, per-patch output 120, total control output 4096;
+- geometry: invocations 32, output vertices 256, total output components 1024;
+- fragment: input 128, output attachments 8, combined resources 51;
+- compute: shared memory 32 KB, invocations 384, group limits 384×384×384;
+- subpixel/subtexel/mipmap precision 8 bits;
+- indexed index max 4294967295, indirect draw count 1, anisotropy 16×, max viewport 8192×8192, one viewport;
+- alignments: memory map 64 B, texel buffer 256 B, uniform buffer 16 B.
+
+Переданная сводка сообщает 63 Vulkan core feature flags (25 supported / 38 unsupported), 42 device extensions и 10 instance extensions. В перечне Boolean features есть противоречия с прочитанными снимками по отдельным строкам (например, dualSrcBlend, logicOp, pipelineStatisticsQuery). Поэтому счётчики и лимиты можно сохранить как сводные показания, а спорные Boolean значения требуют повторного чтения исходного экрана/полного AIDA64 export.
+
+Vulkan properties не дают RAM Cleaner права вмешиваться в драйвер, GPU memory или медиаконвейер. Для очистителя они используются только как контекст аппаратной платформы.
+
+### 16.8. Прочее оборудование и результат сканирования AIDA64
+
+Снимок инвентаризации AIDA64 не обнаружил в момент проверки камеры, подключённые USB devices, OpenCL, CUDA или PCI devices. Это не означает отсутствие USB host: feature flag USB host и физические USB-порты указаны отдельно в спецификации телевизора.
+
+### 16.9. Вывод для оптимизации
+
+Эта сводка укрепляет профиль устройства: 32-битная Android 10 на 4× Cortex-A53, Mali-G52 с OpenGL ES 3.2 и Vulkan 1.1.117, наблюдаемый системный RAM pool около 1684 МБ, vendor OMX компоненты для современных видеокодеков. При оптимизации RAM приоритет неизменен: не трогать ViMu, LAMPA, TorrServe и процессы активного просмотра; не убивать TV Input / system UI / звук / MediaCodec / SurfaceFlinger / Bluetooth stack / сеть / OEM services; неизвестные состояния процессов трактовать как запрет на завершение.

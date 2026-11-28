@@ -15,4 +15,8 @@ if(BUILD_TESTING)
     add_executable(memc_hw_backend_test tests/memc_hw_backend_test.cpp)
     target_link_libraries(memc_hw_backend_test PRIVATE tesla_memc_hw_backend)
     add_test(NAME memc_hw_backend_test COMMAND memc_hw_backend_test)
+
+    add_executable(memc_hw_provider_test tests/memc_hw_provider_test.cpp)
+    target_link_libraries(memc_hw_provider_test PRIVATE tesla_memc_hw_backend)
+    add_test(NAME memc_hw_provider_test COMMAND memc_hw_provider_test)
 endif()

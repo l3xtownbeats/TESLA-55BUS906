@@ -68,6 +68,23 @@ https://metzblue.com/fileadmin/Support/Download/User_Manual/U1899_40139_05_Andro
 
 В открытом официальном разделе загрузок не найден firmware image/package именно для 55MUC7000Z или платы 5800-A9K53G-0P20. Обновление через штатную OTA-функцию телевизора не является доступным для анализа бинарным файлом.
 
+## Официальный механизм обновления METZ Android 10
+
+Найдены две отдельные официальные сервисные инструкции Metz:
+
+1. Инструкция OTA от 26.01.2022 прямо относится к Android 10 телевизорам серии MUC 7xxx, включая MUC7001 и MUC7111. В ней описано получение онлайн-пакета примерно 1,13 GB и указана контрольная дата ПО 25.12.2021. Это близкая серия, но документ не перечисляет 55MUC7000Z и тем более TESLA 55S906BUS как точные модели.
+2. Общая инструкция USB-обновления Android 10 от 15.03.2021 сообщает, что пакет обычно передавался дилеру/сервисному технику службой Metz через WeTransfer. В документе указан пример архива MstarUpgrade_no_tvcerficatetvconfig_20210112 (1 069 238 KB), который после распаковки превращается в MstarUpgrade_no_tvcerficatetvconfig_20210112.bin (2 570 653 KB).
+
+Эти документы показывают, что у Metz существовал закрытый сервисный канал выдачи крупных обновлений Android 10. Они **не содержат сам бинарный файл** и не доказывают, что пример пакета совместим с MT9602 или с платой TESLA 9K53G/55G7A. Название MstarUpgrade само по себе не является идентификатором совместимого SoC или платы.
+
+Ссылки на официальные документы:
+- MUC 7xxx Android 10 OTA procedure (MUC7001/MUC7111 series): https://metzblue.com/fileadmin/Support/Download/Handbuecher_EV/Android_10/A10_NFF_SW_pruefen_und_OTA-Update_25_Dez_2021.pdf
+- METZ Android 10 USB update procedure and example package name: https://metzblue.com/fileadmin/Support/Download/Handbuecher_EV/Android_10/A10_Software-Update_ueber_USB.pdf
+
+У TESLA Factory Menu на доступном скриншоте поле Customer ID показывает METZ CONSUMER ELECTRONICS GMBH, а Brand — TESLA. Это усиливает обоснованность обращения к Metz/Skyworth за точным сервисным пакетом по board version 9K53G_55G7A_V001_20200921 и firmware A.10.0.0_9602_H_EU_0.0.1. Но совпадение Customer ID не даёт разрешения запускать чужое обновление.
+
+**Практическое решение:** искать у Metz/сервисного поставщика пакет строго для TESLA S906 / 9K53G / 55G7A / MT9602 / panel 7694-55G7A0-TB01 либо получить donor package MUC7 только для офлайн-извлечения и анализа после подтверждения совместимости. Не запускать найденный пример MstarUpgrade и не пытаться использовать его как универсальный образ.
+
 ## Почему нельзя просто прошить METZ в TESLA
 
 Даже при близком номере шасси могут отличаться:

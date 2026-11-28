@@ -125,7 +125,8 @@
 - METZ 55MUC7000Z official data sheet: https://metzblue.com/fileadmin/Datasheet/MUC7000/55MUC7000Z_Data__Sheet_EN.pdf
 - METZ official MUC7 quick-start guide: https://metzblue.com/fileadmin/Support/Download/User_Manual/MUC7000/MUC7_BDA_EN.pdf
 - METZ 55MUC7000Z disassembly instructions: https://metzblue.com/fileadmin/Support/Download/Demontage/Outside_DACH/U2199_40223_00_Disassembly_55MUC7000Z.pdf
-- METZ mainboard parts listing: https://www.ame.cz/Elektronika/Dily-pro-TV-LCD-Monitory/Zakladni-deska-main-board/LCD-modul-zakladni-deska-Metz-55MUC7000Z-Main-board-5800-A9K53G-0P20-SK705TQKPL061-9K53G-01HC00-0108S-d158082543
+- METZ 55MUC7000Z board/T-CON set listing: https://tvonderdelen.nl/en/5800-a9k53g-0p20-2150011me-58-t55lv1-9p20-55muc7000z (lists board 5800-A9K53G-0P20, T-CON 58-T55LV1-9P20 and model 55MUC7000Z; its guidance requires matching the sticker and revision).
+- GES METZ parts catalogue: https://www.ges.cz/metz/ (lists the 55MUC7000Z mainboard as 5800-A9K53G-0P20).
 - Related SKYWORTH 55G3A board/SoC listing: https://remont-aud.net/dump/lcd_pdp_tv/skyworth/skyworth_55g3a_shassi_main_board_5800_a9k53g_0p20_ver00_08/350-1-0-121041
 
 ## Сверка AIDA64 с заводской идентификацией

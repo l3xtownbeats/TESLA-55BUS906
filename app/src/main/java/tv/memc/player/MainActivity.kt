@@ -298,6 +298,7 @@ class MainActivity : Activity() {
         p.setMediaItem(itemBuilder.build())
         p.prepare()
         p.playWhenReady = true
+        if (pendingUri == uri) pendingUri = null
         statusText.text = "Открываю фильм…"
     }
 

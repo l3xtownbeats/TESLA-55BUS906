@@ -1,0 +1,92 @@
+name: Prepare TESLA S906 photo review set
+
+on:
+  push:
+    branches:
+      - docs/tesla-s906-technical-journal
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source photographs
+        uses: actions/checkout@v4
+        with:
+          ref: docs/tesla-s906-technical-journal
+
+      - name: Resize JPG copies and build contact sheets
+        shell: bash
+        run: |
+          python -m pip install --disable-pip-version-check Pillow
+          python - <<'PY'
+          from pathlib import Path
+          from PIL import Image, ImageOps, ImageDraw, ImageFont
+          import hashlib, json
+
+          root = Path(".")
+          out = Path("review-set")
+          full = out / "resized"
+          full.mkdir(parents=True, exist_ok=True)
+
+          sources = sorted(root.glob("IMG_20261129_*.jpg"))
+          rows = []
+          thumbs = []
+          font = ImageFont.load_default()
+
+          for source in sources:
+              raw = source.read_bytes()
+              digest = hashlib.sha256(raw).hexdigest()
+              with Image.open(source) as original:
+                  im = ImageOps.exif_transpose(original).convert("RGB")
+                  original_size = im.size
+                  im.thumbnail((1800, 1800), Image.Resampling.LANCZOS)
+                  target = full / source.name
+                  im.save(target, "JPEG", quality=88, optimize=True, progressive=True)
+                  rows.append({
+                      "file": source.name,
+                      "source_bytes": len(raw),
+                      "source_sha256": digest,
+                      "original_dimensions": list(original_size),
+                      "review_dimensions": list(im.size),
+                      "review_bytes": target.stat().st_size
+                  })
+                  preview = im.copy()
+                  preview.thumbnail((420, 300), Image.Resampling.LANCZOS)
+                  cell = Image.new("RGB", (440, 340), "white")
+                  x = (440 - preview.width) // 2
+                  y = (300 - preview.height) // 2
+                  cell.paste(preview, (x, y))
+                  draw = ImageDraw.Draw(cell)
+                  draw.text((8, 312), source.name, fill="black", font=font)
+                  thumbs.append(cell)
+
+          if len(sources) != 32:
+              raise SystemExit(f"Expected 32 IMG_20261129 JPGs, found {len(sources)}")
+
+          for start in range(0, len(thumbs), 8):
+              batch = thumbs[start:start+8]
+              sheet = Image.new("RGB", (1760, 680), "#dddddd")
+              for j, cell in enumerate(batch):
+                  sheet.paste(cell, ((j % 4) * 440, (j // 4) * 340))
+              sheet.save(out / f"contact-sheet-{start//8+1:02d}.jpg",
+                         "JPEG", quality=90, optimize=True)
+
+          (out / "manifest.json").write_text(
+              json.dumps(rows, ensure_ascii=False, indent=2), encoding="utf-8"
+          )
+          print(f"Prepared {len(rows)} images")
+          print(f"Original total: {sum(x['source_bytes'] for x in rows)} bytes")
+          print(f"Resized total: {sum(x['review_bytes'] for x in rows)} bytes")
+          PY
+
+      - name: Upload review set
+        uses: actions/upload-artifact@v4
+        with:
+          name: tesla-s906-photo-review
+          path: review-set/
+          if-no-files-found: error
+          retention-days: 7

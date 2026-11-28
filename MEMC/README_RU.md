@@ -26,6 +26,7 @@ Android-приложение не может добавить полноценн
 - [Идентификация LCD-матрицы и проверка IPS/ADS/LG/BOE](PANEL_IDENTIFICATION_RU.md)
 - [Решение по глобальной MEMC](REAL_MEMC_DECISION_RU.md)
 - [Инструкция AFR для ViMu](VIMU_AFR_SETUP_RU.md)
+- [Связь TESLA 55S906BUS с платформой SKYWORTH](SKYWORTH_PLATFORM_LINK_RU.md)
 - [Профиль возможностей](MEMC_PROFILE.json)
 - [Read-only ADB диагностика](collect_memc_report.bat)
 - [Расширенная проверка OEM PQ/MEMC backend (BAT)](collect_pq_backend_report.bat)

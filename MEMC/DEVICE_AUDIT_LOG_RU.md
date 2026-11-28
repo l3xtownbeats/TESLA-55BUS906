@@ -413,3 +413,126 @@ ZIP-архив, если он сохранён с папкой `vendor_binaries`
 4. Найти, где Android TV Settings хранит значения MJC, как UI формирует диапазоны/варианты и какая библиотека/служба получает изменение. Пока не выполнять `settings put`, HIDL setter, ioctl или sysfs writes.
 5. Установить точный MJC call chain до Utopia/XC/PQ и только после этого решить, действительно ли можно включить hardware ME/MC для Android video и HDMI.
 
+
+
+## 23. Полный результат второго глубокого аудита M7332 (2026-11-29, 04:44 +05:00)
+
+Получен повторный полный отчёт TESLA 55S906BUS / MStar M7332 - DEEP READ-ONLY PQ/MEMC AUDIT. Серийный номер в отчёте был замаскирован. Все команды на ТВ были read-only; конфигурация, sysfs, NVRAM и прошивка не изменялись.
+
+### 23.1. MJC — подтверждено присутствие пункта в конфигурации расширенного видео
+
+В /vendor/etc/tv-settings-configs.xml, профиль customer=mtk, группа advanced_video содержит ключ:
+
+- tv_picture_advanced_video_MJC
+
+В профиле customer=funai группа advanced_video содержит пункт MJC (рядом с Effect).
+
+Это подтверждает, что конфигурация TV Settings знает самостоятельный пункт MJC. Но XML не показывает enum-значения, значения по умолчанию, диапазон, backend-вызов или факт активности алгоритма. Наличие пункта в общей конфигурации mtk также не гарантирует, что OEM-экран TESLA отображает этот пункт пользователю: это зависит от реализации меню и customer profile.
+
+Семантическая проверка по руководствам телевизоров, использующих термин MJC: производители описывают MJC как обработку, делающую движение более плавным; в некоторых моделях доступны Effect, Deblur и Dejudder. Это позволяет считать motion smoothing наиболее вероятной семантикой данного ключа, но не доказывает идентичную реализацию в TESLA M7332. См.:
+- Sony Support — https://www.sony.com/electronics/support/televisions-projectors-oled-tvs-android-/k-55a60/articles/00407194
+- Vestel TV manual — https://www.manualslib.com/manual/4170213/Vestel-43ug9750.html?page=128
+
+### 23.2. Сопоставление с отдельной прошивкой M7632: найден vendor property vendor.mtk.mjc
+
+В публичном дампе прошивки Xiaomi Mi TV A2 / Tarzan обнаружены одновременно:
+- /vendor/build.prop: ro.board.platform=m7632, ro.product.board=tarzan;
+- /vendor/etc/tv-settings-configs.xml: тот же ключ tv_picture_advanced_video_MJC в advanced_video и пункт MJC в Funai profile;
+- /vendor/etc/selinux/vendor_property_contexts: запись vendor.mtk.mjc u:object_r:vendor_mtk_system_prop:s0.
+
+Ссылки:
+- tv-settings-configs.xml (M7632 dump): https://github.com/andreock/mi_tv_a2_tarzan/blob/1308d69c82b7e00a78616c3da2617d3036a63d40/firmware_dump/vendor/etc/tv-settings-configs.xml
+- vendor_property_contexts (M7632 dump): https://github.com/andreock/mi_tv_a2_tarzan/blob/1308d69c82b7e00a78616c3da2617d3036a63d40/firmware_dump/vendor/etc/selinux/vendor_property_contexts
+- vendor/build.prop (M7632 dump): https://github.com/andreock/mi_tv_a2_tarzan/blob/1308d69c82b7e00a78616c3da2617d3036a63d40/firmware_dump/vendor/build.prop
+
+**Критически важное ограничение:** это M7632, а не M7332. Совпадение ключа MJC и наличие SELinux-контекста vendor.mtk.mjc в другой MediaTek TV-прошивке — хорошая зацепка для поиска общего TV-framework, но не доказательство, что свойство vendor.mtk.mjc существует, используется или имеет то же значение на TESLA S906. Запись в vendor_property_contexts назначает SELinux-контекст имени свойства; сама по себе она не подтверждает чтение свойства кодом или включение алгоритма.
+
+### 23.3. M7332 VINTF: какие публичные HIDL-интерфейсы реально объявлены
+
+В /vendor/etc/vintf/manifest.xml объявлены TV HIDL API, включая:
+- vendor.mediatek.tv.mtktvapi@1.0: IMtkTvApi и специализированные интерфейсы, среди которых IMtkTvApiConfig, IMtkTvApiInputSrc, IMtkTvApiMultiview и другие;
+- vendor.mediatek.tv.mtktvfactory@1.0: IMtkTvFApiDisplay, IMtkTvFApiDisplayTest, IMtkTvFApiManager, IMtkTvFApiTv и другие;
+- vendor.mediatek.tv.mtktvapicustom@1.0: IMtkTvApiCustom;
+- vendor.mediatek.tv.Mm.Mm.mtktvfapicustom@1.0: IMtkTvFApiCustom;
+- mstar.hardware.mmdisp@1.0: IMmDisp;
+- vendor.mediatek.tv.mtkmtalservice@1.0: IMtkMediaPluginService, IMtkPhotoService, IMtkVssService;
+- vendor.mediatek.tv.mtkrm@1.0: IMtkRm;
+- vendor.mediatek.tv.mtkdmservice@1.0: IMtkDmCommon.
+
+В manifest **нет отдельного HAL с именем MEMC/MJC**. Это не исключает MJC: настройка может быть частью общего IMtkTvFApiDisplay, IMtkTvApiConfig, custom TV API или закрытого Utopia C API. Само объявление интерфейса подтверждает наличие service contract, но не раскрывает его методы и не означает, что любой Android-процесс имеет к нему доступ.
+
+### 23.4. Инициализация MStar TV stack и важные потоки ядра
+
+/vendor/etc/init/init.fusion.rc содержит ссылки на запуск dtv-svc, настройку доступа к /dev/video* и загрузку kdrv_xc.ko и xcker.ko. В ps -A присутствуют активные OEM-службы vendor.mediatek.tv.mtktvapi@1.0-service, ...mtktvfactory..., ...mtkmtalservice..., ...mtkrm..., а также mstar.hardware.mmdisp@1.0-service.
+
+В Linux thread list обнаружены:
+- VDEC_EX_Task, VDEC_CALLBACK_T, MTGVDECEX_Callb;
+- XC_MMA_CONTROL (два потока);
+- DISP_MON, DISP_PQ_Delay_M, DISP_DMS_MON;
+- DMS_SetMVOP_Tas, DMS_SetDS_Task;
+- Trick_Bob_Main, Trick_Bob_Sub;
+- MTGVDO_Callback, MTGVDO_ApplySet;
+- HDMI Rx task и связанные HDMI/HDCP-потоки.
+
+Это существенно усиливает подтверждение работающего MStar TV/video/PQ тракта и активной подсистемы XC/MVOP/VDEC. Но имена потоков сами по себе не дают права объявлять Trick_Bob, DMS или XC_MMA_CONTROL реализацией MEMC: нужны исходный код/символы или однозначное сопоставление с бинарными функциями.
+
+### 23.5. Кодеки и видеоплеер
+
+/vendor/etc/media_codecs.xml объявляет OEM-декодеры OMX.MS.*, включая AVC, HEVC, VP9, AV1, MPEG2 и другие форматы; для части кодеков есть secure-варианты. media_codecs_performance.xml содержит измеренные performance-профили, в том числе строки для 1080p и 4K. Они описывают декодирование кодека, а не частоту обновления панели и не количество кадров, сгенерированных MEMC.
+
+dumpsys media.metrics снова содержит сессии OMX.MS.AVC.Decoder для net.gtvbox.videoplayer, 1920×1080, MIME video/avc. Это подтверждает запуск OEM AVC decoder в ViMu. Поле hardware-accelerated в предоставленных метриках отсутствует, поэтому не использовать эти строки как самостоятельное доказательство аппаратного ускорения; механизм и активный путь требуется проверять отдельно.
+
+Отдельное уточнение: ps -A показывает процесс media.codec, хотя команда dumpsys media.codec отвечает Can't find service: media.codec. Это означает, что данный dump-service не зарегистрирован/не доступен под этим именем, а не что процесс MediaCodec или аппаратный видеодекодер отсутствует.
+
+### 23.6. Display/SurfaceFlinger: предел текущих выводов
+
+В Android Display Manager объявлен только один режим 1920×1080 @ 60.000004 Hz. В MStar HAL dump логический Android display 1920×1080 выводится на timing/panel 3840×2160; для OSD/Home зафиксировано масштабирование источника 1920×1080 в destination 3840×2160. Это подтверждает UHD timing/scaling в HAL snapshot, но не 120 Hz, не кадровую интерполяцию и не обязательно всю цепочку декодированного видео.
+
+SurfaceFlinger снят в состоянии launcher/Home, Smart video mode = off. Снимок не фиксирует активный видеопоток, выходную частоту после возможного MJC или промежуточные кадры. Исторические Buffering stats для Lampa/ViMu не заменяют синхронный playback capture.
+
+### 23.7. Проверка sysfs-классов
+
+Поиск повторно обнаружил /sys/class/scaler/scaler, /sys/class/mik/mik!video, /sys/class/video4linux, /sys/class/teeshm/mstar_share_resource, /sys/devices/platform/Mstar-localdimming.0, /sys/devices/platform/Mstar-fb.0 и /sys/devices/platform/Mstar-fbdev.0. Наличие класса/узла не является доказательством его отношения к MEMC. Следующая проверка должна получить readlink, uevent, modalias, driver, список атрибутов и значения только тех атрибутов, которые доступны для чтения.
+
+### 23.8. Ошибка локального string scan
+
+Повторный отчёт содержит успешные сообщения adb pull (1 file pulled, 0 skipped), но вместо результата извлечения строк печатает [SCAN ERROR] с самим сообщением adb. Следовательно, файлы, вероятно, скопированы на ПК, но этот отчёт **не содержит результата анализа strings**. Не делать выводов об отсутствии MJC-строк в бинарниках.
+
+Нужно отдельно проверить exit code adb, наличие и ненулевой размер локального файла, затем запускать чтение локальных файлов отдельным этапом, не трактуя progress/error stream adb pull как исключение. При повторном запуске не нужно заново снимать весь телевизор, если локальные копии библиотек/ZIP уже доступны.
+
+## 24. Обновлённая оценка доказательств
+
+### Доказано на TESLA S906 / M7332
+1. В конфигурации TV settings присутствует ключ MJC tv_picture_advanced_video_MJC.
+2. Utopia-конфиг включает MODULE_XC, MODULE_PQ, MODULE_MVOP, MODULE_VDEC_EX.
+3. Загружены kdrv_xc, kdrv_alg, utpa2k и остальные MStar TV-модули; работают MStar/MediaTek TV services.
+4. Объявлены общие TV display/factory/custom HIDL interfaces и MStar MMDISP HAL.
+5. В ядре запущены XC/PQ/display/video декодерные и MVOP-related потоки.
+6. Используется OEM OMX.MS.AVC.Decoder в зафиксированных ViMu 1080p AVC сессиях.
+
+### Сильные, но косвенные признаки
+1. MJC вероятно является motion-smoothing функцией в смысле Motion Judder Cancellation/Control.
+2. Один из общих интерфейсов MediaTek TV display/config или закрытый Utopia API может предоставлять управление MJC.
+3. Реализация может быть доступна через MStar XC/PQ/display stack, но конкретный ME/MC модуль и API пока не найден.
+
+### По-прежнему не доказано
+1. Наличие выделенного ME/MC аппаратного блока в конкретном M7332 SKU.
+2. Что MJC в этой сборке реально делает motion-compensated frame interpolation, а не менее сложную обработку движения/cadence.
+3. Что MJC сейчас активен, какие у него значения Effect/Deblur/Dejudder и доступен ли он для Android video/YouTube/HDMI Xbox.
+4. Что панель или тракт принимает/выводит 100/120 кадров/с. Android framework сообщает только 60 Hz; физический panel timing требует отдельного подтверждения.
+5. Что можно безопасно и универсально включить MJC из пользовательского приложения или ADB.
+
+## 25. Следующий этап: безопасно найти реальное MJC управление в M7332
+
+План дальнейшей проверки:
+
+1. Снять read-only значения getprop для vendor.mtk.mjc, persist.vendor.mtk.mjc, ro.vendor.mtk.mjc и все свойства с mjc, motion, pq, picture, display. Сопоставить с vendor_property_contexts, если файл доступен на этом устройстве. Значения не менять.
+2. Прочитать списки и атрибуты /sys/class/scaler/scaler, /sys/class/mik/mik!video, /sys/class/video4linux и Mstar-localdimming.0; определить реальный driver/symlink и читать только существующие узлы.
+3. Снять settings list system, settings list global, settings list secure и отфильтровать MJC/PQ/picture keys. Это read-only; никаких settings put.
+4. Проверить пути APK для com.smartdevice.livetv, com.android.tv.settings, com.mediatek.tvinput и com.mediatek.tv.agent, чтобы определить, какая программа реально содержит TV picture UI. Выяснить, какому приложению принадлежат строки MJC.
+5. Исправить/разделить извлечение бинарников и анализ локальных файлов. Приоритет: libutopia.so, libOMX.MStar.so, kdrv_xc.ko, kdrv_alg.ko, mstar.hardware.mmdisp@1.0-impl.so, vendor.mediatek.tv.mtktvapi@1.0.so, vendor.mediatek.tv.mtktvfactory@1.0.so и custom API библиотеки.
+6. Найти экспортируемые символы, строки MJC/Motion/Judder/Deblur/Dejudder и связи функций UI → HIDL/Utopia → XC/PQ. До идентификации метода не вызывать setter/транзакции, не выполнять ioctl и не писать в sysfs/NVRAM.
+7. Только после определения корректного API спланировать отдельный тест с видео и HDMI. Проверить частоту источника и реального выхода раздельно; не использовать Android SurfaceFlinger FPS как единственное доказательство MEMC.
+
+**Безопасность:** все проверки этого этапа остаются read-only. Не трогать Factory Menu/PQ COM, NVRAM, неизвестные ioctl, register access или firmware. Никакие команды включения MJC пока не предлагаются.
+

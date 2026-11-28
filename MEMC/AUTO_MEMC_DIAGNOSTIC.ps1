@@ -55,7 +55,14 @@ try {
   $discovery=New-Object System.Collections.Generic.List[string]
   $devs=@(Get-Devices $adb)
   if($devs.Count -eq 0){
-    Log 'USB ADB не найден. Ищу только официальные ADB mDNS-анонсы локальной сети...'
+    Log 'Пробую указанный адрес телевизора 192.168.1.102 на стандартном ADB TCP-порту 5555...'
+    $connectResult=& $adb connect '192.168.1.102:5555' 2>&1
+    foreach($line in $connectResult){$discovery.Add((Redact ([string]$line)))}
+    Start-Sleep 2
+    $devs=@(Get-Devices $adb)
+  }
+  if($devs.Count -eq 0){
+    Log 'USB/прямое ADB-подключение не найдено. Ищу только официальные ADB mDNS-анонсы локальной сети...'
     $mdns=& $adb mdns services 2>&1
     foreach($l in $mdns){$discovery.Add((Redact ([string]$l)))}
     $eps=@()

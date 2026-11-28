@@ -80,3 +80,35 @@ https://metzblue.com/fileadmin/User_Manuals/U1899_40139_05_Android_GB.pdf
 - SKYWORTH 55G3A board 5800-A9K53G-0P20 VER00.08: https://remont-aud.net/dump/lcd_pdp_tv/skyworth/skyworth_55g3a_shassi_main_board_5800_a9k53g_0p20_ver00_08/350-1-0-121041
 - Metz 55MUC7000Z board listing: https://www.ame.cz/Elektronika/Dily-pro-TV-LCD-Monitory/Zakladni-deska-main-board/LCD-modul-zakladni-deska-Metz-55MUC7000Z-Main-board-5800-A9K53G-0P20-SK705TQKPL061-9K53G-01HC00-0108S-d158082543
 - Metz 55MUC711Z LG cell + T-CON listing: https://allegro.pl/produkt/lc550eqc-sma4-5800-t55lv1-9p20-metz-55muc711z-1d09cce9-00ed-40db-89a5-a748caf51b4b
+
+
+## Дополнительная связь: Metz MUC7 ↔ Skyworth G3A / 9K5G
+
+Найден отдельный Quick Start Guide с официальной обложкой METZ:
+
+**`(01)G3A-9K5_G MUC7 Quick Start Guide (ENG)`**
+
+В документе на обложке указана серия **MUC7***; метаданные опубликованного PDF показывают дату создания 17.12.2020. Это прямое свидетельство, что для Metz MUC7 использовалось совместное/родственное OEM-документирование ветки G3A–9K5G–MUC7. Сам 13-страничный Quick Start Guide не содержит MEMC-раздела и не позволяет сделать вывод о наличии или отсутствии MEMC в этой модели.
+
+Источник PDF:
+https://manuals.plus/m/da3bde72f8ce52054a3fd1b5f16998ff6b988ec76944da6c8f14ab529ef5906b.pdf
+
+Кроме того:
+- официальная история Metz подтверждает, что TV-направление Metz перешло к Skyworth в 2015 году: https://metz-ce.de/en/company/chronicle
+- каталог запчастей для **METZ 55MUC7000Z** указывает основную плату **5800-A9K53G-0P20**: https://www.ges.cz/metz/
+- официальный техлист 55MUC7000Z указывает **800Hz SMO** при частоте дисплея **50/60 Hz**, но не раскрывает SMO как конкретный MEMC backend: https://metzblue.com/fileadmin/Datasheet/MUC7000/55MUC7000Z_Data__Sheet_EN.pdf
+
+Совокупность этих фактов повышает ценность Metz MUC7 как донорского образца для исследования пользовательского интерфейса, системных сервисов и PQ-настроек. Но она всё ещё не доказывает, что TESLA TB01 имеет тот же T-CON, ту же прошивку и рабочий MEMC backend.
+
+### Чёткая инструкция проверки меню на TESLA
+
+Руководство Metz U1899_40139_05 указывает, что пункты изображения открываются нажатием **MENU во время LIVE TV**. Поэтому проверять надо именно так:
+
+1. Переключить телевизор на обычный TV/DTV-вход (не YouTube, не HDMI).
+2. Нажать **MENU**.
+3. Открыть **More / Ещё → Settings / Настройки → TV Settings / Настройки ТВ → Advanced Video / Расширенное видео**.
+4. Найти **MEMC / Motion Compensation**.
+
+Если найдено — сначала сфотографировать список доступных значений, потом выбрать On только для теста на видео. Если пункта нет — ничего не переключать в Factory Menu и не запускать неизвестные команды. Этот результат означает лишь, что данный UI-пункт отсутствует в пользовательском меню этой прошивки.
+
+Не путать раздел **DI-Film Mode** с MEMC: это разные строки руководства (8.2.4 и 8.2.5 соответственно). Также не считать DNR/MPEG NR или 800Hz SMO доказательством интерполяции.

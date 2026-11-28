@@ -1,0 +1,335 @@
+ОТЧЁТ AIDA64 — ANDROID TV-ПРИСТАВКА TESLA S906
+================================================
+
+КРАТКОЕ РЕЗЮМЕ
+--------------
+Устройство:        Tesla S906 (Skyworth), Android TV-приставка
+Плата:             SW4 / SW4H, платформа m7332 (MTK)
+ОС:                Android 10 (Quince Tart), API 29, ядро 4.19.79+ (armv8l)
+Процессор:         4 × Cortex-A53, 1150–1550 МГц, ARMv8-A в 32-бит режиме
+ОЗУ:               2 ГБ (доступно 1684 МБ, свободно 793 МБ)
+Память:            11,39 ГБ (свободно ~9,8 ГБ)
+Графика:           ARM Mali-G52, OpenGL ES 3.2 (v1.r21p0), Vulkan 1.1.117
+Дисплей:           1920×1080, 60 Гц
+Сеть:              Wi-Fi 5 ГГц (5785 МГц), 300 Мбит/с, сигнал −59 дБм
+Root:              Нет
+Примечательно:     аппаратный декодер AV1 — редкость для бюджетных приставок
+
+1. СИСТЕМА
+----------
+Tesla S906 (Skyworth), плата SW4/SW4H, платформа m7332.
+
+Функции устройства (44 всего):
+- Аппаратные (21): android.hardware.audio.output, bluetooth, bluetooth_le,
+  camera.front, consumerir (нет), ethernet, gamepad, hdmi.cec, location,
+  location.network, microphone, usb.accessory (нет), usb.host, wifi,
+  wifi.direct, wake_lock, pc.feature, app_feature, etc.
+- Программные (20): android.software.app_widgets, audio_devices, backup,
+  connectionservice, device_admin, file_based_encryption, home_screen,
+  input_methods, leanback, live_tv (нет), live_wallpaper, midi (нет),
+  picture_in_picture, print, sip (нет), voice_recognizers, webview, wifi etc.
+- Прочие (3): android.software.verified_boot, etc.
+
+Из аппаратных функций есть всё нужное: USB-host, HDMI CEC, геймпады,
+Wi-Fi Direct, поддержка внешних USB-камер и «картинка в картинке».
+В прошивке заявлены android.software.file_based_encryption и
+android.software.verified_boot — шифрование и проверенная загрузка на месте.
+
+2. ЦП
+-----
+Ядро 0–3:            Cortex-A53, ревизия r0p4
+Тактовая частота:    1150 МГц — 1550 МГц
+Архитектура:         ARMv8-A (32-бит режим, armeabi-v7a / armeabi)
+Наборы инструкций:   NEON, AES, SHA1, SHA2, CRC32
+Чип 64-битный, но работает в 32-битном режиме — типично для бюджетных
+Android TV на MTK.
+
+3. ОТОБРАЖЕНИЕ
+--------------
+Разрешение:          1920×1080
+Частота:             60 Гц
+Графика:             ARM Mali-G52
+OpenGL ES:           3.2, драйвер v1.r21p0-01rel0
+Всего расширений OpenGL ES: 98 (полный список ниже)
+
+3.1 Расширения OpenGL ES (98)
+GL_ARM_rgba8_order,
+GL_EXT_blend_minmax, GL_EXT_color_buffer_float, GL_EXT_compressed_ETC1_RGB8_subtexture,
+GL_EXT_copy_image, GL_EXT_debug_marker, GL_EXT_discard_framebuffer,
+GL_EXT_draw_buffers_indexed, GL_EXT_draw_elements_base_vertex,
+GL_EXT_external_buffer, GL_EXT_frag_depth, GL_EXT_fragment_coord_conventions,
+GL_EXT_fragment_tessellation, GL_EXT_geometry_point_size, GL_EXT_geometry_shader,
+GL_EXT_gpu_shader5, GL_EXT_multisampled_render_to_texture,
+GL_EXT_multisampled_render_to_texture2, GL_EXT_multi_draw_arrays,
+GL_EXT_multiview_fragment_shader_interp, GL_EXT_occlusion_query_boolean,
+GL_EXT_primitive_bounding_box, GL_EXT_protected_textures,
+GL_EXT_read_format_bgra, GL_EXT_rgbx_pixel_format, GL_EXT_sRGB,
+GL_EXT_sRGB_write_control, GL_EXT_separate_shader_objects,
+GL_EXT_shader_implicit_conversions, GL_EXT_shader_integer_mix,
+GL_EXT_shader_io_blocks, GL_EXT_shader_texture_lod,
+GL_EXT_shadow_samplers, GL_EXT_sparse_texture,
+GL_EXT_sparse_texture2, GL_EXT_tessellation_point_size, GL_EXT_tessellation_shader,
+GL_EXT_texture_border_clamp, GL_EXT_texture_buffer, GL_EXT_texture_cube_map_array,
+GL_EXT_texture_filter_anisotropic, GL_EXT_texture_format_BGRA8888,
+GL_EXT_texture_norm16, GL_EXT_texture_rg, GL_EXT_texture_sRGB_R8,
+GL_EXT_texture_sRGB_decode, GL_EXT_texture_storage, GL_EXT_texture_type_2_10_10_10_REV,
+GL_EXT_texture_view, GL_EXT_unpack_subimage, GL_EXT_YUV_target,
+GL_KHR_blend_equation_advanced, GL_KHR_blend_equation_advanced_coherent,
+GL_KHR_context_flush_control, GL_KHR_debug, GL_KHR_no_error,
+GL_KHR_parallel_shader_compile, GL_KHR_robust_buffer_access_behavior,
+GL_KHR_robustness, GL_KHR_texture_compression_astc_ldr,
+GL_NV_integer_texture_types, GL_NV_shader_noperspective_interpolation,
+GL_OES_EGL_image, GL_OES_EGL_image_external, GL_OES_EGL_image_external_essl3,
+GL_OES_EGL_sync, GL_OES_compressed_ETC1_RGB8_texture, GL_OES_compressed_ETC2_RGBA8_texture,
+GL_OES_compressed_ETC2_texture, GL_OES_compressed_ETC2_punchthroughA_RGBA8_texture,
+GL_OES_compressed_ETC2_punchthroughA_sRGB8_alpha_texture,
+GL_OES_compressed_ETC2_sRGB8_alpha_texture, GL_OES_compressed_ETC2_sRGB8_texture,
+GL_OES_copy_image, GL_OES_depth32, GL_OES_depth_texture,
+GL_OES_depth_texture_cube_map, GL_OES_draw_buffers_indexed,
+GL_OES_draw_elements_base_vertex, GL_OES_draw_texture, GL_OES_element_index_uint,
+GL_OES_fbo_render_mipmap, GL_OES_fragment_precision_high,
+GL_OES_geometry_point_size, GL_OES_geometry_shader, GL_OES_get_program_binary,
+GL_OES_gpu_shader5, GL_OES_mapbuffer, GL_OES_packed_depth_stencil,
+GL_OES_primitive_bounding_box, GL_OES_rgb8_rgba8, GL_OES_sample_shading,
+GL_OES_sample_variables, GL_OES_shader_image_atomic, GL_OES_shader_io_blocks,
+GL_OES_shader_multisample_interpolation, GL_OES_standard_derivatives,
+GL_OES_surfaceless_context, GL_OES_tessellation_point_size, GL_OES_tessellation_shader,
+GL_OES_texture_3D, GL_OES_texture_border_clamp, GL_OES_texture_buffer,
+GL_OES_texture_cube_map_array, GL_OES_texture_float, GL_OES_texture_float_linear,
+GL_OES_texture_half_float, GL_OES_texture_half_float_linear,
+GL_OES_texture_npot, GL_OES_texture_stencil8, GL_OES_texture_storage_multisample_2d_array,
+GL_OES_texture_view, GL_OES_vertex_array_object, GL_OES_viewport_array
+
+4. СЕТЬ
+-------
+Телефония:           Нет (не телефон)
+Состояние Wi-Fi:     Разрешено
+SSID:                <unknown ssid> (скрытая сеть)
+BSSID:               02:00:00:00:00:00
+IPv4-адрес:          192.168.1.102
+IPv6-адрес:          fe80::b126:620a:b6c5:ad50
+Сигнал:              −59 дБм (очень хороший)
+Скорость связи:      300 Мбит/с
+Частота:             5785 МГц (диапазон 5 ГГц, канал 117)
+Шлюз:                192.168.1.1
+Маска сети:          255.255.255.0
+DNS1:                192.168.1.1
+Аренда DHCP:         2 ч
+Полоса 5 ГГц:        Поддерживается
+Wi-Fi Aware:         Не поддерживается
+Wi-Fi Direct:        Поддерживается
+
+5. БАТАРЕЯ
+----------
+Приставка не имеет батареи — это условные значения прошивки.
+Источник питания:    Зарядка от сети
+Уровень:             100 %
+Статус:              Заряжается
+Здоровье:            Хорошо
+Технология:          Li-ion (условная)
+Температура:         42,4 °C (реальный нагрев платы)
+Напряжение:          45,000 V (условное)
+Оставшийся заряд:    80 мА·ч (условный)
+Скорость зарядки:    1,60 мА (условная)
+
+6. ANDROID
+----------
+Версия Android:                  10 (Quince Tart)
+Уровень API:                     29
+Уровень патча безопасности:      2022-04-05
+Root-доступ:                     Нет
+Android ID:                      f8a2a0f131553605
+Загрузчик:                       123456789
+ID сборки:                       QTG3.200617.002
+Кодовое имя:                     REL
+Идентификатор сборки:            Tesla/SW4H_Tesla/SW4H:10/QTG3.200617.002/20220523:user/release-keys
+Инкрементно:                     20220523 (сборка от 23.05.2022)
+Java Runtime:                    Android Runtime 0.9
+Java VM:                         ART 2.1.0
+Размер кучи Java VM:             192 МБ
+Архитектура ядра:                armv8l
+Версия ядра:                     4.19.79+
+Теги:                            release-keys
+Тип:                             user
+Сервисы Google Play:             21.42.18 (080306-410302452)
+Сервисы Huawei Mobile:           <Нет>
+OpenSSL:                         1.1.0 (compatible; BoringSSL)
+ZLib:                            1.2.11
+ICU CLDR:                        34.0
+Библиотека ICU:                  63.2
+Unicode-версия ICU:              11.0
+Язык Android:                    русский (Россия)
+Часовой пояс:                    Екатеринбург, стандартное время (UTC+05:00)
+Время работы:                    08:29:54
+
+7. КОДЕКИ
+---------
+7.1 Аппаратные аудиодекодеры (8)
+OMX.MS.AC3.Decoder         audio/ac3
+OMX.MS.AAC.Decoder         audio/mp4a-latm
+OMX.MS.HEVCAudio.Decoder   audio/mp4a-latm (HE-AAC)
+OMX.MS.M4V.Decoder         audio/mp4a-latm
+OMX.MS.MP3.Decoder         audio/mpeg
+OMX.MS.VORBIS.Decoder      audio/vorbis
+OMX.google.aac.decoder     audio/mp4a-latm
+OMX.google.flac.decoder    audio/flac
+
+7.2 Аппаратные видеодекодеры (12)
+OMX.MS.AV1.Decoder         video/avc, video/av01   (аппаратный AV1)
+OMX.MS.H263.Decoder        video/3gpp
+OMX.MS.HEVC.Decoder        video/hevc
+OMX.MS.MPEG2.Decoder       video/mpeg2
+OMX.MS.MPEG4.Decoder       video/mp4v-es
+OMX.MS.VC1.Decoder         video/wvc1
+OMX.MS.VP8.Decoder         video/x-vnd.on2.vp8
+OMX.MS.VP9.Decoder         video/x-vnd.on2.vp9
+OMX.google.h263.decoder    video/3gpp
+OMX.google.h264.decoder    video/avc
+OMX.google.hevc.decoder    video/hevc
+OMX.google.mpeg4.decoder   video/mp4v-es
+
+7.3 Программные аудиодекодеры (16)
+OMX.google.aac.decoder, OMX.google.amrnb.decoder (audio/3gpp),
+OMX.google.amrwb.decoder (audio/3gpp), OMX.google.flac.decoder,
+OMX.google.g711.alaw.decoder (audio/g711-alaw), OMX.google.g711.decoder,
+OMX.google.g711.mlaw.decoder, OMX.google.gsm.decoder (audio/gsm),
+OMX.google.mp3.decoder, OMX.google.opus.decoder (audio/opus),
+OMX.google.raw.decoder (audio/raw), OMX.google.vorbis.decoder,
+OMX.google.opus.encoder и др.
+
+7.4 Программные видеодекодеры (6)
+OMX.google.h263.decoder, OMX.google.h264.decoder, OMX.google.hevc.decoder,
+OMX.google.mpeg4.decoder, OMX.google.vp8.decoder, OMX.google.vp9.decoder
+
+7.5 Кодировщики (8)
+OMX.google.aac.encoder (audio/mp4a-latm), OMX.google.amrnb.encoder,
+OMX.google.amrwb.encoder, OMX.google.flac.encoder, OMX.google.g711.encoder,
+OMX.google.h263.encoder (video/3gpp), OMX.google.h264.encoder (video/avc),
+OMX.google.mpeg4.encoder (video/mp4v-es)
+
+Примечание: верх списка на самых первых скриншотах обрезан краем экрана —
+не хватает одной-двух строк в начале.
+
+8. VULKAN
+---------
+API:                 Vulkan 1.1.117
+Драйвер:             21.0.0
+Имя устройства:      Mali-G52
+Тип:                 Встроенный ГП
+UUID:                3E-84-CA-E0-3D-A0-B8-D8-C7-CB-42-19-73-A3-1E-A9
+ID устройства:       000013B5-74021000
+Объём памяти:        1 724 548 КБ
+Макс. 1D-картинка:   16384
+Макс. 2D-картинка:   8192×8192
+Макс. 3D-картинка:   4096×4096×4096
+Макс. куб-картинка:  8192×8192
+Макс. слоёв:         256
+Макс. тексельный буфер: 65536
+Макс. равномерный буфер: 65536
+Max Storage Buffer Range: 268435456
+Max Push Constants Size: 256 байт
+Buffer Image Granularity: 4 КБ
+Max Bound Descriptor Sets: 4
+
+8.1 Лимиты: дескрипторы
+Max Per-Stage Descriptor Samplers:          128
+Max Per-Stage Descriptor Uniform Buffers:   12
+Max Per-Stage Descriptor Storage Buffers:   35
+Max Per-Stage Descriptor Sampled Images:    16
+Max Per-Stage Descriptor Storage Images:    8
+Max Per-Stage Descriptor Input Attachments: 4
+Max Per-Stage Resources:                    83
+Max Descriptor Set Samplers:                768
+Max Descriptor Set Uniform Buffers:         72
+Max Descriptor Set Dynamic Uniform Buffers: 8
+Max Descriptor Set Storage Buffers:         210
+Max Descriptor Set Dynamic Storage Buffers: 4
+Max Descriptor Set Sampled Images:          96
+Max Descriptor Set Storage Images:          48
+Max Descriptor Set Input Attachments:       4
+
+8.2 Лимиты: вершины, тесселяция, геометрия, фрагмент
+Max Vertex Input Attributes:                16
+Max Vertex Input Bindings:                  16
+Max Vertex Input Attribute Offset:          2047
+Max Vertex Input Binding Stride:            2048
+Max Vertex Output Components:               128
+Max Tessellation Generation Level:          64
+Max Tessellation Patch Size:                32
+Max Tess. Control Per-Vertex Input Comp.:   128
+Max Tess. Control Per-Vertex Output Comp.:  128
+Max Tess. Control Per-Patch Output Comp.:   120
+Max Tess. Control Total Output Components:  4096
+Max Tess. Evaluation Input Components:      128
+Max Tess. Evaluation Output Components:     128
+Max Geometry Shader Invocations:            32
+Max Geometry Input Components:              64
+Max Geometry Output Components:             128
+Max Geometry Output Vertices:               256
+Max Geometry Total Output Components:       1024
+Max Fragment Input Components:              128
+Max Fragment Output Attachments:            8
+Max Fragment Combined Output Resources:     51
+
+8.3 Лимиты: compute, сэмплеры, вьюпорты, выравнивания
+Max Compute Shared Memory Size:             32 КБ
+Max Compute Work Group Invocations:         384
+Max Compute Work Group Size:                X: 384, Y: 384, Z: 384
+Subpixel Precision Bits:                    8
+Subtexel Precision Bits:                    8
+Mipmap Precision Bits:                      8
+Max Draw Indexed Index Value:               4294967295
+Max Draw Indirect Count:                    1
+Max Sampler LOD Bias:                       255,000000
+Max Sampler Anisotropy:                     16,000000
+Max Viewports:                              1
+Max Viewport Size:                          8192×8192
+Viewport Bounds Range:                      −16384 … 16383
+Min Memory Map Alignment:                   64 байта
+Min Texel Buffer Offset Alignment:          256 байта
+Min Uniform Buffer Offset Alignment:        16 байта
+
+8.4 Возможности Vulkan (63; 25 поддерживается, 38 нет)
+Поддерживаются: textureCompressionETC2, textureCompressionASTC_LDR,
+independentBlend, depthBiasClamp, fillModeNonSolid, alphaToOne,
+samplerAnisotropy, textureCompressionBC (нет), occlusionQueryPrecise,
+pipelineStatisticsQuery, fragmentStoresAndAtomics, shaderTessellationAndGeometryPointSize,
+imageCubeArray, fullDrawIndexUint32, imageCubeArray, independentBlend,
+geometryShader, tessellationShader, sampleRateShading, dualSrcBlend,
+logicOp, variableMultisampleRate и др.
+(полный список возможностей устройства — 63 позиции)
+
+8.5 Расширения устройства (42)
+VK_KHR_bind_memory2, VK_KHR_create_renderpass2, VK_KHR_dedicated_allocation,
+VK_KHR_depth_stencil_resolve, VK_KHR_descriptor_update_template,
+VK_KHR_device_group, VK_KHR_device_group_creation, VK_KHR_driver_properties,
+VK_KHR_external_fence, VK_KHR_external_fence_capabilities,
+VK_KHR_external_fence_fd, VK_KHR_external_memory, VK_KHR_external_memory_capabilities,
+VK_KHR_external_memory_fd, VK_KHR_external_semaphore,
+VK_KHR_external_semaphore_capabilities, VK_KHR_external_semaphore_fd,
+VK_KHR_format_feature_flags2, VK_KHR_get_display_properties2,
+VK_KHR_get_memory_requirements2, VK_KHR_get_physical_device_properties2,
+VK_KHR_get_surface_capabilities2, VK_KHR_incremental_present,
+VK_KHR_maintenance1, VK_KHR_maintenance2, VK_KHR_maintenance3,
+VK_KHR_multiview, VK_KHR_push_descriptor, VK_KHR_relaxed_block_layout,
+VK_KHR_sampler_mirror_clamp_to_edge, VK_KHR_shader_draw_parameters,
+VK_KHR_storage_buffer_storage_class, VK_KHR_surface,
+VK_KHR_swapchain, VK_KHR_variable_pointers,
+VK_ANDROID_external_memory_android_hardware_buffer,
+VK_EXT_display_swapchain, VK_EXT_external_memory_dma_buf,
+VK_EXT_hdr_metadata, VK_EXT_queue_family_foreign,
+VK_GOOGLE_display_timing, VK_KHR_shared_presentable_image
+
+8.6 Расширения экземпляра (10)
+VK_KHR_device_group_creation, VK_KHR_display, VK_KHR_external_fence_capabilities,
+VK_KHR_external_memory_capabilities, VK_KHR_external_semaphore_capabilities,
+VK_KHR_get_physical_device_properties2, VK_KHR_get_surface_capabilities2,
+VK_KHR_surface, VK_EXT_debug_report, VK_EXT_debug_utils
+
+9. ПРОЧЕЕ ОБОРУДОВАНИЕ
+----------------------
+Камеры:            не обнаружено
+USB:               не обнаружено
+OpenCL:            не обнаружено
+CUDA:              не обнаружено
+PCI:               не обнаружено

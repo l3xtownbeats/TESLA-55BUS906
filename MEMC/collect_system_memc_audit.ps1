@@ -154,13 +154,53 @@ try {
     Run-Adb "14. Available dumpsys services" @("shell", "dumpsys", "-l")
     Run-Adb "15. Installed packages and APK paths" @("shell", "pm", "list", "packages", "-f")
 
-    Run-Adb "16. Device-tree board identity" @("shell", "sh", "-c", "for f in /proc/device-tree/model /proc/device-tree/compatible /sys/firmware/devicetree/base/model /sys/firmware/devicetree/base/compatible; do if [ -r `$f ]; then echo ==== `$f; tr '\000' ' ' < `$f; echo; fi; done")
-    Run-Adb "17. Display and DRM mode nodes" @("shell", "sh", "-c", "for f in /sys/class/graphics/fb0/modes /sys/class/drm/*/modes /sys/class/drm/*/status /sys/class/video4linux/*/name; do if [ -r `$f ]; then echo ==== `$f; cat `$f 2>/dev/null; fi; done")
-    Run-Adb "18. Vendor library and service directories" @("shell", "sh", "-c", "for d in /vendor/lib /vendor/lib/hw /vendor/lib64 /vendor/lib64/hw /vendor/bin /vendor/bin/hw /vendor/etc /odm/lib /odm/lib64 /odm/bin /product/lib /product/lib64; do echo ==== `$d; ls -la `$d 2>/dev/null; done")
-    Run-Adb "19. Candidate MEMC PQ scaler library and binary names" @("shell", "sh", "-c", "for d in /vendor /odm /system/vendor; do if [ -d `$d ]; then find `$d -maxdepth 5 -type f 2>/dev/null; fi; done | grep -Ei 'memc|motion|scaler|(^|/)pq|picture.?quality|vpp|display|mediatek|mtk|mira' | head -n 400")
-    Run-Adb "20. Candidate MEMC PQ and display properties" @("shell", "sh", "-c", "getprop | grep -Ei 'memc|motion|scaler|(^|[._-])pq|picture.?quality|display|panel|lcd|mediatek|mtk|board|hardware|vendor' ")
-    Run-Adb "21. Candidate vendor processes and Android services" @("shell", "sh", "-c", "echo ==== processes; ps -A 2>/dev/null | grep -Ei 'pq|display|mtk|mediatek|vdec|venc|scaler|memc|motion' ; echo ==== binder services; service list; echo ==== dumpsys services; dumpsys -l")
-    Run-Adb "22. Sysfs platform display and device-node names" @("shell", "sh", "-c", "for d in /sys/class /sys/devices/platform /sys/devices/system /dev; do echo ==== `$d; find `$d -maxdepth 4 2>/dev/null | grep -Ei 'display|panel|lcd|pq|memc|motion|scaler|mtk|mediatek|vdec|venc|hdmi|video|drm|fb'; done")
+    # Use single-quoted PowerShell here-strings for Linux shell snippets.
+    # This prevents PowerShell from parsing shell tokens such as do/if/[ as PowerShell syntax.
+    $cmd16 = @'
+for f in /proc/device-tree/model /proc/device-tree/compatible /sys/firmware/devicetree/base/model /sys/firmware/devicetree/base/compatible; do
+  if [ -r "$f" ]; then echo "==== $f"; tr '\000' ' ' < "$f"; echo; fi
+done
+'@
+    $cmd17 = @'
+for f in /sys/class/graphics/fb0/modes /sys/class/drm/*/modes /sys/class/drm/*/status /sys/class/video4linux/*/name; do
+  if [ -r "$f" ]; then echo "==== $f"; cat "$f" 2>/dev/null; fi
+done
+'@
+    $cmd18 = @'
+for d in /vendor/lib /vendor/lib/hw /vendor/lib64 /vendor/lib64/hw /vendor/bin /vendor/bin/hw /vendor/etc /odm/lib /odm/lib64 /odm/bin /product/lib /product/lib64; do
+  echo "==== $d"; ls -la "$d" 2>/dev/null
+done
+'@
+    $cmd19 = @'
+for d in /vendor /odm /system/vendor; do
+  if [ -d "$d" ]; then find "$d" -maxdepth 5 -type f 2>/dev/null; fi
+done | grep -Ei 'memc|motion|scaler|(^|/)pq|picture.?quality|vpp|display|mediatek|mtk|mira' | head -n 400
+'@
+    $cmd20 = @'
+getprop | grep -Ei 'memc|motion|scaler|(^|[._-])pq|picture.?quality|display|panel|lcd|mediatek|mtk|board|hardware|vendor'
+'@
+    $cmd21 = @'
+echo ==== processes
+ps -A 2>/dev/null | grep -Ei 'pq|display|mtk|mediatek|vdec|venc|scaler|memc|motion'
+echo ==== binder services
+service list
+echo ==== dumpsys services
+dumpsys -l
+'@
+    $cmd22 = @'
+for d in /sys/class /sys/devices/platform /sys/devices/system /dev; do
+  echo "==== $d"
+  find "$d" -maxdepth 4 2>/dev/null | grep -Ei 'display|panel|lcd|pq|memc|motion|scaler|mtk|mediatek|vdec|venc|hdmi|video|drm|fb'
+done
+'@
+
+    Run-Adb "16. Device-tree board identity" @("shell", "sh", "-c", $cmd16)
+    Run-Adb "17. Display and DRM mode nodes" @("shell", "sh", "-c", $cmd17)
+    Run-Adb "18. Vendor library and service directories" @("shell", "sh", "-c", $cmd18)
+    Run-Adb "19. Candidate MEMC PQ scaler library and binary names" @("shell", "sh", "-c", $cmd19)
+    Run-Adb "20. Candidate MEMC PQ and display properties" @("shell", "sh", "-c", $cmd20)
+    Run-Adb "21. Candidate vendor processes and Android services" @("shell", "sh", "-c", $cmd21)
+    Run-Adb "22. Sysfs platform display and device-node names" @("shell", "sh", "-c", $cmd22)
     Run-Adb "23. Kernel device node inventory" @("shell", "ls", "-la", "/dev")
 
     Add-Content -LiteralPath $report -Value ""

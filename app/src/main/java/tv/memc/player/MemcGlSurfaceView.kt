@@ -268,7 +268,7 @@ private class MemcRenderer(
         checkFramebuffer("decoded frame")
         GLES30.glViewport(0, 0, frameWidth, frameHeight)
         GLES30.glUseProgram(copyProgram)
-        bindExternalTexture(copyProgram, "uFrame", externalTexture, GLES30.GL_TEXTURE_EXTERNAL_OES, 0)
+        bindExternalTexture(copyProgram, "uFrame", externalTexture, GLES11Ext.GL_TEXTURE_EXTERNAL_OES, 0)
         GLES30.glUniformMatrix4fv(GLES30.glGetUniformLocation(copyProgram, "uTexMatrix"), 1, false, transform, 0)
         drawQuad(copyProgram)
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)

@@ -80,9 +80,11 @@ private class MemcRenderer(
     private var externalTexture = 0
     private var copyProgram = 0
     private var motionProgram = 0
+    private var smoothProgram = 0
     private var outputProgram = 0
     private var framebuffer = 0
     private val frameTextures = IntArray(2)
+    private var rawMotionTexture = 0
     private var motionTexture = 0
     private var frameWidth = 1920
     private var frameHeight = 1080
@@ -113,8 +115,9 @@ private class MemcRenderer(
 
         copyProgram = linkProgram(VERTEX_SHADER, COPY_EXTERNAL_SHADER)
         motionProgram = linkProgram(VERTEX_SHADER, MOTION_SHADER)
+        smoothProgram = linkProgram(VERTEX_SHADER, SMOOTH_MOTION_SHADER)
         outputProgram = linkProgram(VERTEX_SHADER, OUTPUT_SHADER)
-        if (copyProgram == 0 || motionProgram == 0 || outputProgram == 0) {
+        if (copyProgram == 0 || motionProgram == 0 || smoothProgram == 0 || outputProgram == 0) {
             status("Ошибка компиляции GPU-шейдеров. MEMC не запущена.")
             return
         }
@@ -229,22 +232,26 @@ private class MemcRenderer(
         }
 
         if (frameTextures[0] != 0) GLES30.glDeleteTextures(2, frameTextures, 0)
-        if (motionTexture != 0) GLES30.glDeleteTextures(1, intArrayOf(motionTexture), 0)
-        GLES30.glGenTextures(2, frameTextures, 0)
-        for (texture in frameTextures) {
-            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, texture)
-            setTextureParameters(GLES30.GL_TEXTURE_2D)
-            GLES30.glTexImage2D(
-                GLES30.GL_TEXTURE_2D, 0, GLES30.GL_RGBA8,
-                frameWidth, frameHeight, 0, GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, null
-            )
-        }
+        val oldMotionTextures = intArrayOf(rawMotionTexture, motionTexture).filter { it != 0 }.toIntArray()
+        if (oldMotionTextures.isNotEmpty()) GLES30.glDeleteTextures(oldMotionTextures.size, oldMotionTextures, 0)
 
-        val names = IntArray(1)
-        GLES30.glGenTextures(1, names, 0)
-        motionTexture = names[0]
-        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, motionTexture)
+        val names = IntArray(2)
+        GLES30.glGenTextures(2, names, 0)
+        rawMotionTexture = names[0]
+        motionTexture = names[1]
+
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, rawMotionTexture)
         GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR_MIPMAP_LINEAR)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_NEAREST)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_CLAMP_TO_EDGE)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE)
+        GLES30.glTexImage2D(
+            GLES30.GL_TEXTURE_2D, 0, GLES30.GL_RGBA8,
+            motionWidth, motionHeight, 0, GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, null
+        )
+
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, motionTexture)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_NEAREST)
         GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_NEAREST)
         GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_CLAMP_TO_EDGE)
         GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE)
@@ -286,12 +293,13 @@ private class MemcRenderer(
     }
 
     private fun estimateMotion() {
+        // Pass 1: estimate bidirectional motion vectors on the reduced block grid.
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, framebuffer)
         GLES30.glFramebufferTexture2D(
             GLES30.GL_FRAMEBUFFER, GLES30.GL_COLOR_ATTACHMENT0,
-            GLES30.GL_TEXTURE_2D, motionTexture, 0
+            GLES30.GL_TEXTURE_2D, rawMotionTexture, 0
         )
-        checkFramebuffer("motion field")
+        checkFramebuffer("raw motion field")
         GLES30.glViewport(0, 0, motionWidth, motionHeight)
         GLES30.glUseProgram(motionProgram)
         bind2dTexture(motionProgram, "uPrevious", frameTextures[previousIndex], 0)
@@ -300,8 +308,26 @@ private class MemcRenderer(
         GLES30.glUniform1f(GLES30.glGetUniformLocation(motionProgram, "uBlockSize"), blockSize.toFloat())
         drawQuad(motionProgram)
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
-        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, motionTexture)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, rawMotionTexture)
         GLES30.glGenerateMipmap(GLES30.GL_TEXTURE_2D)
+
+        // Pass 2: smooth neighboring vectors only inside similar luma regions.
+        // This happens at the small motion-grid resolution, not per 1080p/4K pixel.
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, framebuffer)
+        GLES30.glFramebufferTexture2D(
+            GLES30.GL_FRAMEBUFFER, GLES30.GL_COLOR_ATTACHMENT0,
+            GLES30.GL_TEXTURE_2D, motionTexture, 0
+        )
+        checkFramebuffer("smoothed motion field")
+        GLES30.glViewport(0, 0, motionWidth, motionHeight)
+        GLES30.glUseProgram(smoothProgram)
+        bind2dTexture(smoothProgram, "uRawMotion", rawMotionTexture, 0)
+        bind2dTexture(smoothProgram, "uCurrent", frameTextures[currentIndex], 1)
+        GLES30.glUniform2f(GLES30.glGetUniformLocation(smoothProgram, "uFrameSize"), frameWidth.toFloat(), frameHeight.toFloat())
+        GLES30.glUniform2f(GLES30.glGetUniformLocation(smoothProgram, "uMotionSize"), motionWidth.toFloat(), motionHeight.toFloat())
+        GLES30.glUniform1f(GLES30.glGetUniformLocation(smoothProgram, "uBlockSize"), blockSize.toFloat())
+        drawQuad(smoothProgram)
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
     }
 
     private fun drawOutput(interpolate: Boolean, progress: Float, level: Int) {
@@ -325,6 +351,7 @@ private class MemcRenderer(
         bind2dTexture(outputProgram, "uPrevious", frameTextures[previousIndex], 0)
         bind2dTexture(outputProgram, "uCurrent", frameTextures[currentIndex], 1)
         bind2dTexture(outputProgram, "uMotion", motionTexture, 2)
+        bind2dTexture(outputProgram, "uMotionRaw", rawMotionTexture, 3)
         GLES30.glUniform2f(GLES30.glGetUniformLocation(outputProgram, "uFrameSize"), frameWidth.toFloat(), frameHeight.toFloat())
         GLES30.glUniform2f(GLES30.glGetUniformLocation(outputProgram, "uMotionSize"), motionWidth.toFloat(), motionHeight.toFloat())
         GLES30.glUniform1f(GLES30.glGetUniformLocation(outputProgram, "uBlockSize"), blockSize.toFloat())
@@ -567,11 +594,67 @@ private class MemcRenderer(
             }
         """
 
+        private const val SMOOTH_MOTION_SHADER = """#version 300 es
+            precision highp float;
+            uniform sampler2D uRawMotion;
+            uniform sampler2D uCurrent;
+            uniform vec2 uFrameSize;
+            uniform vec2 uMotionSize;
+            uniform float uBlockSize;
+            in vec2 vTexCoord;
+            out vec4 outColor;
+
+            float luma(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
+
+            void main() {
+                ivec2 cell = ivec2(gl_FragCoord.xy);
+                cell = clamp(cell, ivec2(0), ivec2(uMotionSize) - ivec2(1));
+                vec4 own = texelFetch(uRawMotion, cell, 0);
+                vec2 ownMotion = own.rg * 32.0 - 16.0;
+                vec2 ownCenter = clamp(
+                    (vec2(cell) + vec2(0.5)) * uBlockSize / uFrameSize,
+                    vec2(0.0), vec2(1.0)
+                );
+                float ownLuma = luma(texture(uCurrent, ownCenter).rgb);
+
+                vec2 motionSum = ownMotion * own.b * 2.0;
+                float weightSum = own.b * 2.0;
+                float confidenceSum = own.b * 2.0;
+
+                for (int oy = -1; oy <= 1; ++oy) {
+                    for (int ox = -1; ox <= 1; ++ox) {
+                        if (ox == 0 && oy == 0) continue;
+                        ivec2 neighborCell = clamp(
+                            cell + ivec2(ox, oy),
+                            ivec2(0), ivec2(uMotionSize) - ivec2(1)
+                        );
+                        vec4 neighbor = texelFetch(uRawMotion, neighborCell, 0);
+                        vec2 neighborCenter = clamp(
+                            (vec2(neighborCell) + vec2(0.5)) * uBlockSize / uFrameSize,
+                            vec2(0.0), vec2(1.0)
+                        );
+                        float neighborLuma = luma(texture(uCurrent, neighborCenter).rgb);
+                        float edgeWeight = exp(-abs(ownLuma - neighborLuma) * 18.0);
+                        float weight = neighbor.b * edgeWeight;
+                        motionSum += (neighbor.rg * 32.0 - 16.0) * weight;
+                        weightSum += weight;
+                        confidenceSum += neighbor.b * edgeWeight;
+                    }
+                }
+
+                vec2 motion = weightSum > 0.001 ? motionSum / weightSum : ownMotion;
+                float confidence = clamp(confidenceSum / 10.0, 0.0, 1.0);
+                // Preserve the unsmoothed matching error in alpha for global cut detection.
+                outColor = vec4((motion + vec2(16.0)) / 32.0, confidence, own.a);
+            }
+        """
+
         private const val OUTPUT_SHADER = """#version 300 es
             precision highp float;
             uniform sampler2D uPrevious;
             uniform sampler2D uCurrent;
             uniform sampler2D uMotion;
+            uniform sampler2D uMotionRaw;
             uniform vec2 uFrameSize;
             uniform vec2 uMotionSize;
             uniform float uBlockSize;
@@ -594,39 +677,8 @@ private class MemcRenderer(
                 cell = clamp(cell, ivec2(0), ivec2(uMotionSize) - ivec2(1));
                 vec4 motionData = texelFetch(uMotion, cell, 0);
 
-                // Edge-aware 3x3 vector smoothing: suppress block-to-block
-                // vector flicker inside one object, but do not average vectors
-                // across a strong foreground/background luma boundary.
-                float pixelLuma = dot(current.rgb, vec3(0.299, 0.587, 0.114));
-                vec2 motionSum = vec2(0.0);
-                float weightSum = 0.0;
-                float confidenceSum = 0.0;
-                for (int oy = -1; oy <= 1; ++oy) {
-                    for (int ox = -1; ox <= 1; ++ox) {
-                        ivec2 neighborCell = clamp(
-                            cell + ivec2(ox, oy),
-                            ivec2(0),
-                            ivec2(uMotionSize) - ivec2(1)
-                        );
-                        vec4 neighbor = texelFetch(uMotion, neighborCell, 0);
-                        vec2 neighborCenter = clamp(
-                            (vec2(neighborCell) + vec2(0.5)) * uBlockSize / uFrameSize,
-                            vec2(0.0), vec2(1.0)
-                        );
-                        vec3 neighborColor = texture(uCurrent, neighborCenter).rgb;
-                        float neighborLuma = dot(neighborColor, vec3(0.299, 0.587, 0.114));
-                        float edgeWeight = exp(-abs(pixelLuma - neighborLuma) * 18.0);
-                        float spatialWeight = (ox == 0 && oy == 0) ? 2.0 : 1.0;
-                        float weight = neighbor.b * edgeWeight * spatialWeight;
-                        motionSum += (neighbor.rg * 32.0 - 16.0) * weight;
-                        confidenceSum += neighbor.b * edgeWeight;
-                        weightSum += weight;
-                    }
-                }
-                vec2 motion = weightSum > 0.001 ? motionSum / weightSum : (motionData.rg * 32.0 - 16.0);
-                float localConfidence = weightSum > 0.001
-                    ? clamp(confidenceSum / 5.0, 0.0, 1.0)
-                    : motionData.b;
+                vec2 motion = motionData.rg * 32.0 - 16.0;
+                float localConfidence = motionData.b;
                 vec2 displacement = motion / uFrameSize;
 
                 vec4 motionWarp = mix(
@@ -642,7 +694,7 @@ private class MemcRenderer(
                 // Average block matching error at the last mip level. A sudden
                 // scene change makes most blocks fail simultaneously; don't
                 // interpolate across the cut or blend unrelated shots.
-                vec4 globalStats = textureLod(uMotion, vec2(0.5), uMotionMipLevel);
+                vec4 globalStats = textureLod(uMotionRaw, vec2(0.5), uMotionMipLevel);
                 if (globalStats.a > 0.16) {
                     outColor = nearestFrame;
                     return;

@@ -1,9 +1,9 @@
 /*
  * CPU reference frame interpolator (NV12, 8-bit luma/chroma).
  * Experimental offline/reference implementation only:
- * - exhaustive integer block matching on Y plane;
+ * - coarse-to-fine integer block matching on Y plane;
  * - bidirectional motion search;
- * - midpoint synthesis by forward splatting with hole fallback.
+ * - temporal warping with hole fallback.
  *
  * Not a production MEMC engine: no sub-pixel refinement, occlusion model,
  * scene-cut detector, HDR/P010 path, GPU acceleration, fences or real-time
@@ -143,7 +143,7 @@ bool interpolate_at_nv12(const Nv12View& first,
         }
     }
 
-    // Bidirectional midpoint warp. Each source contributes at half weight.
+    // Bidirectional temporal warp. Each source contributes one sample; collisions are averaged.
     std::vector<uint16_t> accum(size_t(w)*h,0);
     std::vector<uint8_t> weight(size_t(w)*h,0);
     size_t k=0;
@@ -185,12 +185,14 @@ bool interpolate_at_nv12(const Nv12View& first,
                                 unsigned(second.y[size_t(y)*second.y_stride+x]))/2);
     }
 
-    // Chroma is blended at midpoint; luma motion vectors are not applied.
-    // This keeps the reference path valid NV12, but limits chroma edge quality.
+    // Chroma is temporally blended but not motion-warped. This is valid NV12
+    // storage, but chroma edges can still ghost during saturated motion.
     for (int y=0;y<h/2;++y) for (int x=0;x<w;++x) {
         const size_t p=size_t(y)*w+x;
-        out->uv[p]=uint8_t((unsigned(first.uv[size_t(y)*first.uv_stride+x])+
-                            unsigned(second.uv[size_t(y)*second.uv_stride+x]))/2);
+        const uint64_t a=uint64_t(first.uv[size_t(y)*first.uv_stride+x]);
+        const uint64_t b=uint64_t(second.uv[size_t(y)*second.uv_stride+x]);
+        const uint64_t weighted=a*(time_den-time_num)+b*time_num;
+        out->uv[p]=uint8_t((weighted+time_den/2)/time_den);
     }
     return true;
 }

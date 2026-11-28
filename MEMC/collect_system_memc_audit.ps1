@@ -13,7 +13,7 @@ function Write-Section([string]$Name) {
     Add-Content -LiteralPath $report -Value ("=" * 76)
 }
 
-function Run-Adb([string]$Name, [string[]]$Args) {
+function Run-Adb([string]$Name, [string[]]$AdbArguments) {
     Write-Section $Name
     try {
         $output = & $script:adb -s $Target @Args 2>&1

@@ -187,3 +187,8 @@ Google указывает, что стандартизированный Android
 - Hisense A4K specification (другие модели на MT9602, MEMC отсутствует): https://d7rh5s3nxmpy4.cloudfront.net/CMP7249/files/13/FP0101R118.pdf
 - Android TV Media Quality framework: https://developer.android.com/training/tv/mqf
 - ViMu, официальная документация AFR: https://ru.vimu.tv/ru/documentation/
+
+
+## 10. Идентификация матрицы: новое уточнение
+
+Для точной торговой модели TESLA 55S906BUS в ремонтной базе найдено указание панели RDL550WY. Это внутреннее обозначение семейства/модуля Skyworth, не полная модель LCD open cell. В другом телевизоре RDL550WY связан с BOE HV550QUB-F70 Rev2.0 (ADS), но другая модель/шасси не позволяет переносить этот cell на TESLA. Официальные 178°/178° и 1200:1 у TESLA совместимы с IPS/ADS-подобной матрицей, но не доказывают изготовителя LG Display. Подробная оценка: [PANEL_IDENTIFICATION_RU.md](PANEL_IDENTIFICATION_RU.md).

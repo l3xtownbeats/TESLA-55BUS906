@@ -232,6 +232,16 @@ private class MemcRenderer(
         }
 
         if (frameTextures[0] != 0) GLES30.glDeleteTextures(2, frameTextures, 0)
+        GLES30.glGenTextures(2, frameTextures, 0)
+        for (texture in frameTextures) {
+            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, texture)
+            setTextureParameters(GLES30.GL_TEXTURE_2D)
+            GLES30.glTexImage2D(
+                GLES30.GL_TEXTURE_2D, 0, GLES30.GL_RGBA8,
+                frameWidth, frameHeight, 0, GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, null
+            )
+        }
+
         val oldMotionTextures = intArrayOf(rawMotionTexture, motionTexture).filter { it != 0 }.toIntArray()
         if (oldMotionTextures.isNotEmpty()) GLES30.glDeleteTextures(oldMotionTextures.size, oldMotionTextures, 0)
 

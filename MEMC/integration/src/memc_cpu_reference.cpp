@@ -24,31 +24,77 @@ namespace tesla_memc {
 struct Motion { int dx, dy; };
 
 static inline int sad_block(const Nv12View& a, const Nv12View& b,
-                            int x, int y, int dx, int dy, int block) {
+                            int x, int y, int dx, int dy,
+                            int block, int sample_step) {
     int sum = 0;
-    for (int j=0; j<block; ++j) {
+    for (int j=0; j<block; j+=sample_step) {
         const uint8_t* pa = a.y + (y+j)*a.y_stride + x;
         const uint8_t* pb = b.y + (y+j+dy)*b.y_stride + x+dx;
-        for (int i=0; i<block; ++i) sum += std::abs(int(pa[i])-int(pb[i]));
+        for (int i=0; i<block; i+=sample_step)
+            sum += std::abs(int(pa[i])-int(pb[i]));
     }
     return sum;
 }
 
+/*
+ * Coarse-to-fine diamond search:
+ *  - sample every second luma pixel during the broad search;
+ *  - use progressively smaller diamond steps;
+ *  - refine the winner with full-resolution SAD in a 3x3 neighborhood.
+ * This lowers work versus exhaustive search but is still a CPU reference,
+ * not a real-time 4K implementation.
+ */
 static Motion search(const Nv12View& a, const Nv12View& b,
                      int x, int y, int block, int radius) {
     Motion best{0,0};
-    int best_cost = 0x7fffffff;
-    const int max_dx = std::min(radius, b.width - x - block);
-    const int min_dx = std::max(-radius, -x);
-    const int max_dy = std::min(radius, b.height - y - block);
-    const int min_dy = std::max(-radius, -y);
-    for (int dy=min_dy; dy<=max_dy; ++dy) {
-        for (int dx=min_dx; dx<=max_dx; ++dx) {
-            const int cost = sad_block(a,b,x,y,dx,dy,block);
-            if (cost < best_cost) { best_cost=cost; best={dx,dy}; }
+    int best_cost=sad_block(a,b,x,y,0,0,block,2);
+    int step=1;
+    while (step*2<=radius) step*=2;
+
+    while (step>=1) {
+        bool improved=true;
+        while (improved) {
+            improved=false;
+            Motion candidate=best;
+            int candidate_cost=best_cost;
+            for (int dy=-step;dy<=step;dy+=step) {
+                for (int dx=-step;dx<=step;dx+=step) {
+                    if (dx==0 && dy==0) continue;
+                    const int tx=best.dx+dx, ty=best.dy+dy;
+                    if (tx < -x || ty < -y ||
+                        tx > b.width-x-block || ty > b.height-y-block ||
+                        tx < -radius || tx > radius ||
+                        ty < -radius || ty > radius) continue;
+                    const int cost=sad_block(a,b,x,y,tx,ty,block,2);
+                    if (cost<candidate_cost) {
+                        candidate_cost=cost;
+                        candidate={tx,ty};
+                    }
+                }
+            }
+            if (candidate.dx!=best.dx || candidate.dy!=best.dy) {
+                best=candidate;
+                best_cost=candidate_cost;
+                improved=true;
+            }
+        }
+        step/=2;
+    }
+
+    // Full-pixel refinement around the coarse result.
+    Motion refined=best;
+    int refined_cost=0x7fffffff;
+    for (int dy=best.dy-1;dy<=best.dy+1;++dy) {
+        for (int dx=best.dx-1;dx<=best.dx+1;++dx) {
+            if (dx < -x || dy < -y ||
+                dx > b.width-x-block || dy > b.height-y-block ||
+                dx < -radius || dx > radius ||
+                dy < -radius || dy > radius) continue;
+            const int cost=sad_block(a,b,x,y,dx,dy,block,1);
+            if (cost<refined_cost) { refined_cost=cost; refined={dx,dy}; }
         }
     }
-    return best;
+    return refined;
 }
 
 static int scale_motion(int value, uint32_t numerator, uint32_t denominator) {

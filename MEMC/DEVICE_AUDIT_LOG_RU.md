@@ -314,3 +314,102 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\MEMC\collect_m7332_deep_au
 Подтверждено: MStar AVC decoder был запущен в сессии ViMu для AVC 1080p. Не подтверждено: включённый MEMC, реальное удвоение/утроение частоты кадров, качество интерполяции и прохождение через MEMC в YouTube или HDMI Xbox.
 
 Следующий тест должен выполняться во время намеренного воспроизведения тестового видео известной частоты кадров (например, 24 fps), а не на домашнем экране. Снимать одновременно `dumpsys media.metrics`, `dumpsys SurfaceFlinger`, доступные vendor/PQ параметры и MStar HAL status до/во время воспроизведения; повторить отдельно для ViMu, YouTube и HDMI Xbox. В лог заносить точные временные метки и не приписывать глобальные накопительные frame counters отдельной сессии.
+
+
+## 21. MJC, Utopia PQ и найденные MStar display/video-библиотеки
+
+Получены дополнительные фрагменты глубокого аудита от 2026-11-29.
+
+### 21.1. Настройка MJC в TV Settings
+
+В доступном `/vendor/etc/tv-settings-configs.xml`, внутри группы `<item name="advanced_video">`, присутствуют:
+
+- `tv_picture_video_di_film_mode`
+- `tv_picture_advanced_video_MJC`
+- `tv_picture_video_game_mode`
+- `tv_picture_video_allm`
+- другие параметры обработки изображения.
+
+Это **самая сильная на текущий момент программная зацепка** для исследования motion processing: в настройках прошивки предусмотрен отдельный пункт MJC в разделе расширенного видео. В документации других телевизионных платформ MJC описывается как Motion Judder Cancelling/Control, с управлением Effect, Deblur и Dejudder; это подтверждает общую семантику названия, но не доказывает, что конкретная сборка TESLA использует тот же backend или реально синтезирует промежуточные кадры.
+
+В `feature.xml` и `feature_default.xml` отдельный MJC capability/compiler flag не обнаружен в приведённом содержимом. Это не доказывает отключение MJC: конфигурация меню и фактические backend-возможности могут задаваться в других библиотеках/сервисах.
+
+`tv_picture_video_di_film_mode` — отдельный параметр film-mode/cadence обработки. Его нельзя автоматически отождествлять с MJC или полнокадровой ME/MC-интерполяцией.
+
+**Статус MJC:** присутствие пункта MJC в конфигурации меню подтверждено; соответствие MJC аппаратному ME/MC engine и доступность на конкретном источнике сигнала пока не подтверждены.
+
+### 21.2. Utopia PQ/видеомодули
+
+В `/vendor/etc/utopia.conf` найдены включённые записи:
+
+- `MODULE_XC = 1`
+- `MODULE_PQ = 1`
+- `MODULE_MVOP = 1`
+- `MODULE_VDEC_EX = 1`
+- также `MODULE_DIP`, `MODULE_PNL`, `MODULE_ACE`, `MODULE_DLC`, `MODULE_GOP` и другие.
+
+Это подтверждает, что Utopia-конфигурация этой прошивки перечисляет XC, PQ, MVOP и расширенный видеодекодер как активированные программные модули. Это важное подтверждение присутствия соответствующей MStar TV software stack, но само по себе не раскрывает набор PQ алгоритмов и не подтверждает отдельный MEMC accelerator.
+
+В `/vendor/etc/VendorPlayer.cfg` перечислены `libmtkcmpb.so` и `libmtkstrm_player.so`; их роль в цепочке воспроизведения следует проверять отдельно.
+
+### 21.3. Дополнительно найденные библиотеки
+
+В `/vendor/lib` обнаружены:
+
+- `libOMX.MStar.so`
+- `libutopia.so`
+- `libdtv_common.so`
+- `libdtv_osai.so`
+- `mstar.hardware.mmdisp@1.0-impl.so`
+- `mstar.hardware.mmdisp@1.0.so`
+- `vendor.mediatek.tv.mtktvapi@1.0.so` и cwrapper
+- `vendor.mediatek.tv.mtktvfactory@1.0.so` и реализация
+- `vendor.mediatek.tv.mtkmtalservice@1.0.so`
+- `vendor.mediatek.tv.mtkrm@1.0_vendor.so`
+- `vendor.mediatek.tv.mtkdmservice@1.0_vendor.so`
+- `vendor.mediatek.tv.mtktvapicustom@1.0` и implementation/cwrapper
+- `vendor.mediatek.tv.Mm.Mm.mtktvfapicustom@1.0.so`.
+
+Это задаёт конкретный набор бинарных целей для анализа интерфейсов, строк и экспортируемых символов. В частности, нужно сопоставить `IMmDisp`, `IMtkTvApi`, `IMtkTvFApiDisplay` и custom API с реальными методами, не вызывая изменяющих операций.
+
+### 21.4. Sysfs и platform-классы
+
+Поиск обнаружил:
+
+- `/sys/class/scaler/scaler`
+- `/sys/class/mik/mik!video`
+- `/sys/class/video4linux`
+- `/sys/class/teeshm/mstar_share_resource`
+- `/sys/devices/platform/Mstar-localdimming.0`
+- ранее найденные `Mstar-fb.0` и `Mstar-fbdev.0`.
+
+Названия указывают на существующие scaler/MIK/video и local-dimming узлы, но назначение каждого атрибута необходимо установить чтением содержимого и связей driver/sysfs. До такой проверки нельзя считать `/sys/class/scaler/scaler` интерфейсом MEMC.
+
+### 21.5. Результат попытки сканирования извлечённых библиотек
+
+`adb pull` сообщил об успешном копировании ряда файлов, включая `hwcomposer.m7332.so`, `gralloc.m7332.so`, `tv_input.m7332.so`, `libOMX.MStar.so`, `libutopia.so` и MStar MMDISP библиотеки. Однако локальный этап сканирования каждого файла завершился сообщением `[SCAN ERROR]` с текстом успешного вывода adb pull (например, `1 file pulled, 0 skipped`). Поэтому нельзя считать, что строки библиотек реально были прочитаны и проанализированы. Вероятная причина — обработка stderr/stdout нативной команды PowerShell при `$ErrorActionPreference = Stop`; сборщик требует исправления: запуск adb pull с раздельным перенаправлением stdout/stderr через `Start-Process`, проверкой ExitCode и независимой последующей проверкой локального файла.
+
+ZIP-архив, если он сохранён с папкой `vendor_binaries`, может уже содержать пригодные для анализа бинарные копии; содержимое необходимо проверить отдельно.
+
+## 22. Интерпретация новых признаков и следующий этап
+
+### Подтверждено
+- Конфигурация TV Settings содержит отдельный пункт `tv_picture_advanced_video_MJC` в `advanced_video`.
+- Utopia-конфигурация включает `MODULE_XC`, `MODULE_PQ`, `MODULE_MVOP` и `MODULE_VDEC_EX`.
+- На устройстве присутствуют MStar MMDISP libraries/service, OMX MStar, Utopia library и MediaTek TV API/Factory/MTAL/RM libraries.
+- Найдены scaler/MIK/video sysfs-классы.
+
+### Не подтверждено
+- Что MJC на этой точной прошивке активирует Motion Estimation + Motion Compensation, а не только cadence/другую обработку.
+- Что в M7332 существует выделенный ME/MC аппаратный блок.
+- Что MMDISP или конкретный IMtkTv API экспортирует MEMC методы.
+- Что промежуточные кадры создаются и выводятся с частотой выше исходной.
+- Что MJC доступен одновременно для встроенных приложений, YouTube и HDMI Xbox.
+
+### Следующие действия
+1. Исправить локальный binary scanner; не повторять полный сбор, если ZIP уже содержит копии.
+2. Проанализировать из ZIP `libutopia.so`, `libOMX.MStar.so`, `mstar.hardware.mmdisp@1.0-impl.so`, `mstar.hardware.mmdisp@1.0.so`, `vendor.mediatek.tv.mtktvapi@1.0.so`, `vendor.mediatek.tv.mtktvfactory@1.0.so`, custom API libraries и, если доступны, `kdrv_xc.ko` / `kdrv_alg.ko`.
+3. Read-only исследовать содержимое `/sys/class/scaler/scaler` и `/sys/class/mik/mik!video`, их symlink/driver и доступные атрибуты.
+4. Найти, где Android TV Settings хранит значения MJC, как UI формирует диапазоны/варианты и какая библиотека/служба получает изменение. Пока не выполнять `settings put`, HIDL setter, ioctl или sysfs writes.
+5. Установить точный MJC call chain до Utopia/XC/PQ и только после этого решить, действительно ли можно включить hardware ME/MC для Android video и HDMI.
+

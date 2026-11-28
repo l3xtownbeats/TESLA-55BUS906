@@ -436,6 +436,10 @@ private class MemcRenderer(
 
             void main() {
                 vec2 origin = floor(gl_FragCoord.xy) * uBlockSize;
+                if (origin.x + uBlockSize > uFrameSize.x || origin.y + uBlockSize > uFrameSize.y) {
+                    outColor = vec4(0.5, 0.5, 0.0, 0.0);
+                    return;
+                }
                 vec2 sampleOffsets[4] = vec2[4](
                     vec2(3.5, 3.5), vec2(12.5, 3.5),
                     vec2(3.5, 12.5), vec2(12.5, 12.5)
@@ -450,10 +454,15 @@ private class MemcRenderer(
                 // dominate an entire motion block.
                 for (int dy = -4; dy <= 4; ++dy) {
                     for (int dx = -4; dx <= 4; ++dx) {
+                        vec2 candidateOffset = vec2(float(dx), float(dy));
+                        if (origin.x + sampleOffsets[0].x + candidateOffset.x < 0.0 ||
+                            origin.y + sampleOffsets[0].y + candidateOffset.y < 0.0 ||
+                            origin.x + sampleOffsets[3].x + candidateOffset.x >= uFrameSize.x ||
+                            origin.y + sampleOffsets[3].y + candidateOffset.y >= uFrameSize.y) continue;
                         float cost = 0.0;
                         for (int i = 0; i < 4; ++i) {
-                            vec2 p0 = clamp((origin + sampleOffsets[i]) / uFrameSize, vec2(0.0), vec2(1.0));
-                            vec2 p1 = clamp((origin + sampleOffsets[i] + vec2(float(dx), float(dy))) / uFrameSize, vec2(0.0), vec2(1.0));
+                            vec2 p0 = (origin + sampleOffsets[i]) / uFrameSize;
+                            vec2 p1 = (origin + sampleOffsets[i] + candidateOffset) / uFrameSize;
                             float a = luma(texture(uPrevious, p0).rgb);
                             float b = luma(texture(uCurrent, p1).rgb);
                             cost += abs(a - b) * 0.25;
@@ -475,10 +484,14 @@ private class MemcRenderer(
                 for (int dy = -1; dy <= 1; ++dy) {
                     for (int dx = -1; dx <= 1; ++dx) {
                         vec2 candidate = -bestMotion + vec2(float(dx), float(dy));
+                        if (currentOrigin.x + sampleOffsets[0].x + candidate.x < 0.0 ||
+                            currentOrigin.y + sampleOffsets[0].y + candidate.y < 0.0 ||
+                            currentOrigin.x + sampleOffsets[3].x + candidate.x >= uFrameSize.x ||
+                            currentOrigin.y + sampleOffsets[3].y + candidate.y >= uFrameSize.y) continue;
                         float cost = 0.0;
                         for (int i = 0; i < 4; ++i) {
-                            vec2 pCurrent = clamp((currentOrigin + sampleOffsets[i]) / uFrameSize, vec2(0.0), vec2(1.0));
-                            vec2 pPrevious = clamp((currentOrigin + sampleOffsets[i] + candidate) / uFrameSize, vec2(0.0), vec2(1.0));
+                            vec2 pCurrent = (currentOrigin + sampleOffsets[i]) / uFrameSize;
+                            vec2 pPrevious = (currentOrigin + sampleOffsets[i] + candidate) / uFrameSize;
                             float a = luma(texture(uCurrent, pCurrent).rgb);
                             float b = luma(texture(uPrevious, pPrevious).rgb);
                             cost += abs(a - b) * 0.25;

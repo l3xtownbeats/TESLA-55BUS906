@@ -540,6 +540,7 @@ private class MemcRenderer(
                 for (int dy = -2; dy <= 2; ++dy) {
                     for (int dx = -2; dx <= 2; ++dx) {
                         vec2 candidateOffset = coarseMotion + vec2(float(dx), float(dy));
+                        if (abs(candidateOffset.x) > 16.0 || abs(candidateOffset.y) > 16.0) continue;
                         if (origin.x + sampleOffsets[0].x + candidateOffset.x < 0.0 ||
                             origin.y + sampleOffsets[0].y + candidateOffset.y < 0.0 ||
                             origin.x + sampleOffsets[3].x + candidateOffset.x >= uFrameSize.x ||

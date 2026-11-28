@@ -41,3 +41,20 @@
 ## Важная защита
 
 Пункт Factory Menu `MEMC LD run led` оставлять в исходном положении. Не использовать случайные команды из других моделей MTK/Skyworth. Не менять RAM CLEANER, MediaCodec, LAMPA, TorrServe и ViMu.
+
+
+## Запуск расширенной PowerShell-версии
+
+В дополнение к BAT доступен `collect_pq_backend_report.ps1`. Он выполняет тот же read-only сбор и выбирает единственное авторизованное ADB-устройство автоматически. При нескольких телевизорах/устройствах можно передать серийный номер:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\collect_pq_backend_report.ps1
+```
+
+Для выбора конкретного устройства:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\collect_pq_backend_report.ps1 -Serial "SERIAL"
+```
+
+Результат — `PQ_BACKEND_REPORT.txt` рядом со скриптом. Сбор читает свойства, display services, SurfaceFlinger, службы, codecs, имена файлов и узлов; никакие параметры телевизора не меняются. Это проверка доступных следов OEM-интерфейса, а не тест изображения и не гарантия обнаружения закрытого vendor backend.

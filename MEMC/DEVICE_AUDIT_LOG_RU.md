@@ -1,0 +1,241 @@
+# TESLA 55S906BUS — журнал read-only аудита системы, видеотракта и MEMC
+
+> Назначение: накопительный журнал фактов, полученных из read-only ADB-отчётов устройства и анализа материалов проекта.  
+> Последнее добавление: 2026-11-29.  
+> Телевизор: TESLA 55S906BUS / коммерческое имя системы Tesla S906.  
+> Принцип безопасности: в ходе описанного аудита настройки Android/TV, Factory Menu, NVRAM, sysfs и прошивка не изменялись.
+
+## 1. Итог на текущем этапе
+
+**Статус: аппаратный MEMC backend на точной ревизии телевизора пока не подтверждён.** В отчёте видны MStar/MediaTek display и PQ-компоненты, однако нет идентифицированного документированного интерфейса Motion Estimation / Motion Compensation, нет подтверждённой команды включения MEMC и нет доказательства синтеза промежуточных кадров.
+
+Системный режим дисплея Android — 1920×1080 при 60 Гц. В MStar HAL одновременно указаны timing/panel 3840×2160 и масштабирование источника 1920×1080 на область 3840×2160. Это подтверждает аппаратный 4K display/scaler path, но **масштабирование разрешения не является MEMC**.
+
+Полноценная глобальная MEMC для LAMPA/ViMu, встроенного YouTube и HDMI Xbox не может быть реализована одним обычным APK. Для HDMI Xbox нужен источник-независимый блок обработки внутри TV pipeline и подтверждённый vendor-драйвер/API.
+
+## 2. Идентификация платформы и ПО
+
+Данные из разделов 01–04 исходного отчёта и дополнительных системных сведений:
+
+- SoC/board platform: MStar M7332 (свойства `ro.board.platform=m7332`, `ro.hardware=m7332`).
+- Устройство/модель Android: `SW4H` / `Tesla S906`.
+- Производитель в свойствах: Skyworth; бренд продукта: Tesla.
+- Android 10, API 29; build fingerprint: `Tesla/SW4H_Tesla/SW4H:10/QTG3.200617.002/20220523:user/release-keys`.
+- Дата сборки: 31 мая 2022 года; security patch: 5 апреля 2022 года.
+- Ядро: Linux 4.19.79+, ARMv8, armv8l, SMP PREEMPT.
+- CPU: четыре ядра Cortex-A53 (CPU part `0xd03`, перечислены processor 0–3).
+- GPU: ARM Mali-G52, OpenGL ES 3.2, драйвер Mali Bifrost r21p0.
+- Пользовательская среда Android — 32-битная (`ro.zygote=zygote32`, ABI `armeabi-v7a/armeabi`); 64-битный каталог `/vendor/lib64/hw` отсутствует.
+- В профиле проекта ранее зафиксированы Core/Board `9K53G / 55G7A`, Panel Version `7694-55G7A0-TB01_V003_20200813`, PQ Version `SKY_7694-55G7A0-TB01_V001_20200713`, firmware `A.10.0.0_9602_H_EU_0.0.1`. Эти идентификаторы относятся к данным профиля/сервисных экранов; точный BOM панели и T-CON всё ещё требует физического подтверждения.
+
+Примечание по приватности: серийные идентификаторы и локальный IP телевизора в журнал не переносятся.
+
+## 3. Память и ресурсы
+
+По `/proc/meminfo`:
+
+| Показатель | Значение |
+|---|---:|
+| MemTotal | 1,724,548 kB (~1.72 GB) |
+| MemFree | 54,544 kB (~53.3 MiB) |
+| MemAvailable | 811,040 kB (~792 MiB) |
+| Cached | 680,084 kB |
+| SwapTotal | 511,996 kB (~500 MiB) |
+| SwapFree | 389,160 kB |
+| CMA total | 77,824 kB (76 MiB) |
+| CMA free | 9,108 kB (~8.9 MiB) |
+
+Это моментальный снимок, а не постоянная характеристика свободной памяти. Для MEMC важен отдельный вопрос наличия аппаратного ME/MC: свободная RAM сама по себе не превращает программную обработку кадров в малоресурсную глобальную MEMC.
+
+## 4. Частота и разрешение дисплея
+
+Данные Display Manager / SurfaceFlinger:
+
+- Android logical/physical display mode: 1920×1080 @ 60.000004 Hz.
+- DisplayModeDirector видит только один режим: 1920×1080, 60 Hz.
+- SurfaceFlinger VSYNC period: 16,666,666 ns (~16.67 ms), refresh-rate около 60 fps.
+- Stable display size: 1920×1080.
+- В MStar HAL: `curTimingWidth=3840`, `curTimingHeight=2160`, `panelWidth=3840`, `panelHeight=2160`.
+- Тот же HAL описывает источник 1920×1080 и назначение `dst [0,0,3840,2160]`; display region Android — 1920×1080.
+- Следовательно, Android предоставляет 1080p60 logical display, а MStar display path масштабирует его на 4K panel timing. Это не является свидетельством 120 Hz или интерполяции кадров.
+- В дампе указано `Smart 90 for video detection: off` и `Smart video mode: off`. Назначение Smart 90 и его связь с motion processing не установлены.
+
+## 5. SurfaceFlinger и HWC
+
+Снимок сделан на домашнем экране: видимый активный app layer — `com.gathin.tvhome/.MainActivity`, буфер 1920×1080 RGBA_8888. Поэтому это не диагностический захват активного видеокадра.
+
+- HWC включён; в MStar HAL capabilities отображаются как `Unknown` и `SidebandStream`.
+- Видимый UI layer в этом снимке имеет composition type `CLIENT`; присутствует Client Target BGRA_8888.
+- Display output и source crop в SurfaceFlinger — 1920×1080.
+- MStar HAL показывает client framebuffer target и аппаратную область панели 3840×2160.
+- SurfaceFlinger EGL: ARM Mali Bifrost; GLES: Mali-G52 OpenGL ES 3.2.
+- Wide color gamut: false; HDR10 и HLG в HWC support указаны как true, HDR10+ и Dolby Vision — false (согласно именно этому дампу).
+- `RenderEngine supports protected context: 0`; это состояние Android RenderEngine, не самостоятельное доказательство отсутствия аппаратного защищённого видеотракта.
+- BufferQueue framebuffer использует три слота; выделение framebuffer buffers в снимке — три буфера 1920×1080 примерно по 8.1 MiB каждый.
+- `Smart 90` и `Smart video mode` выключены в зафиксированном состоянии.
+
+Не следует переносить композицию HOME UI на видеодекодер или HDMI pipeline: во время дампа видимый слой — лаунчер, не слой фильма.
+
+## 6. Пропущенные кадры и буферизация
+
+Значения из SurfaceFlinger:
+
+| Счётчик | Значение |
+|---|---:|
+| Total missed frame count | 13,250 |
+| HWC missed frame count | 2,089 |
+| GPU missed frame count | 12,995 |
+
+Счётчики не нужно складывать: возможны пересечения/разные уровни учёта. Это накопительная статистика SurfaceFlinger, а не изолированный тест MEMC или конкретного видеоплеера. На момент снимка активным видимым слоем был HOME launcher. Для оценки плавности необходим отдельный контролируемый тест с известным роликом, частотой кадров и активным декодером, с замерами до/после одинаковой длительности.
+
+Buffering stats содержат исторические записи, в том числе:
+- LAMPA `top.rootu.lampa`: active time 120.51 s; значения в колонках buffering — 0.789 / 0.964 / 0.036.
+- ViMu `net.gtvbox.videoplayer`: PreferencesActivity active time 10.99 s; PlayerActivity active time 8.80 s.
+- TorrServe `ru.yourok.torrserve`: PlayActivity active time 15.96 s.
+- HOME launcher `com.gathin.tvhome`: active time 41.12 s.
+- ADB AppControl TV: active time 786.41 s.
+
+Эти значения отражают историю буферизации слоёв, а не нагрузку MEMC; сами по себе они не показывают качество интерполяции.
+
+## 7. Android services и OEM-службы
+
+Найдено 157 Android Binder services; в списке стандартных Android services нет отдельной службы с очевидным именем `memc`, `motion` или `pq`. Это не исключает закрытый интерфейс внутри vendor HAL/driver или доступный через TV vendor service.
+
+В `init.svc` и/или списке работающих служб присутствуют вендорные компоненты:
+- `tv-mtkdmservice-hal-1-0`
+- `tv-mtkmtalservice-hal-1-0`
+- `tv-mtkrm-hal-1-0`
+- `tv-mtktvapi-1-0`
+- `tv-mtktvfactory-1-0`
+- `mstarmmdisp`
+- `mstar-light-hal-2-0`
+- `dtv-svc` указан как stopped в момент чтения properties.
+- `media`, `media.swcodec`, `mediaextractor`, `mediametrics` и `surfaceflinger` — running.
+
+Эти службы подтверждают наличие TV/OEM display-management и TV API инфраструктуры. Их внутренние методы и наличие MEMC-control API пока не проверены. Следующая задача — безопасно изучить интерфейсы/дампы этих служб и относящиеся к ним HIDL/AIDL описания, не отправляя изменяющих команд.
+
+## 8. MediaCodec / видеоплеер
+
+- Команда `dumpsys media.codec` из исходного сбора завершилась сообщением `Can't find service: media.codec`. Это означает, что именно такой service name недоступен через данный вызов; не означает отсутствие MediaCodec.
+- В `media.metrics` имеются записи `OMX.MS.AVC.Decoder` для пакета `net.gtvbox.videoplayer`, MIME `video/avc`, разрешение 1920×1080, non-secure decode. Это подтверждает, что ViMu/пакет net.gtvbox.videoplayer использовал фирменный MStar AVC decoder в одном из исторических сеансов.
+- Метрики датированы событиями с момента загрузки и не гарантируют, что decoder активен в момент SurfaceFlinger snapshot.
+- Никакие записи не показывают сгенерированные промежуточные кадры или MEMC.
+
+## 9. Видеомодули ядра и vendor-библиотеки
+
+Загруженные модули, представляющие интерес для TV/display pipeline:
+- `dtv_driver`
+- `mstar_fbdev_mi`
+- `mali_kbase`
+- `mdrv_ldm`
+- `mik`
+- `misck`
+- `mwgifker`
+- `xcker`
+- `hdcp1x`, `hdcp2x`
+- `iniparser`
+- `utpa2k`
+- `kdrv_dolby_vision`
+- `kdrv_alg`
+- `kdrv_xc`
+- `kdrv_platform`
+
+Наиболее значимые для дальнейшего исследования: `kdrv_alg`, `kdrv_xc`, `mdrv_ldm`, `mik`, `utpa2k`. По одному имени нельзя определить, что `kdrv_alg` или `kdrv_xc` реализуют MEMC. `mdrv_ldm` по имени относится к local dimming, а `kdrv_dolby_vision` — к Dolby Vision processing; ни один из этих признаков не является подтверждением кадровой интерполяции.
+
+В `/vendor/lib/hw` найдены:
+- `hwcomposer.m7332.so` (356,436 bytes)
+- `gralloc.m7332.so`
+- `tv_input.m7332.so`
+- `android.hardware.tv.input@1.0-impl-mediatek.so`
+- `vendor.skyworth.hardware.event@1.0-impl.so`
+- другие M7332 audio/camera/power/memtrack библиотеки.
+
+Это подтверждает фирменный M7332 HWC/gralloc/TV input stack, но не раскрывает поддерживаемые motion/PQ функции. Строки и экспортируемые символы этих файлов ещё не анализировались.
+
+## 10. TV packages и конфигурация
+
+В списке пакетов есть OEM/TV компоненты:
+- `com.mediatek.tvinput`
+- `com.mediatek.tvinputservice.arbitratorservice`
+- `com.smartdevice.factory`
+- `com.smartdevice.livetv`
+- `com.mediatek.tv.agent`
+- `com.tianci.localmedia`
+- `com.mstar.android.tv.disclaimercustomization`
+- `com.mediatek.OledFuctionService`
+- `com.smartdevice.epopplayer`
+
+В списке также присутствуют YouTube TV `com.google.android.youtube.tv`, Netflix `com.netflix.ninja`, ViMu `net.gtvbox.videoplayer`, LAMPA `top.rootu.lampa`, TorrServe `ru.yourok.torrserve` и RAM Cleaner `com.booster.ram.ramcleaner`.
+
+По очевидным именам пакетов отдельного MEMC APK или PQ control APK не обнаружено. Поиск по именам пакетов не обнаруживает скрытые функции внутри OEM TV service.
+
+Файлы конфигурации, уже замеченные в `/vendor` и требующие последующего read-only анализа:
+- `feature.xml`, `feature_default.xml`
+- `tv-settings-configs.xml`
+- `media_codecs.xml`, `media_codecs_performance.xml`
+- `hwcomposer13.ini`
+- `VendorPlayer.cfg`
+- `utopia.conf`
+- `global_settings.txt`
+- `rc.local` и `rc.local.partial`
+- `parameter-framework/`, `vintf/`, `init/`
+
+Эти файлы пока только обнаружены; содержимое не интерпретировано как MEMC control.
+
+## 11. Недоступные области и ограничения отчёта
+
+В read-only сборе получены отказы доступа:
+- `/proc/device-tree/model` и `/proc/device-tree/compatible`: Permission denied.
+- часть `/vendor/bin` и `/vendor/bin/hw`: Permission denied.
+- `/vendor/lib64/hw`: отсутствует.
+- `/sys/class/drm/version`: Permission denied.
+- часть `/dev`: Permission denied.
+
+Поэтому выводы о device tree, vendor executable internals, DRM sysfs и device nodes неполные. Нельзя трактовать отсутствие вывода из-за permission denied как отсутствие соответствующего аппаратного блока.
+
+## 12. Связь с предыдущим исследованием аппаратуры
+
+Профиль проекта `MEMC/MEMC_PROFILE.json` фиксирует:
+- MT9602/M7332 platform family; официально перечисленные 4K60 видео-возможности не равны MEMC.
+- близкая (но не идентичная) Skyworth 9K54B-55G7A / MT9602_G7A сервисная спецификация указывает `MEMC: No`.
+- это не точная ревизия TESLA 9K53G/55G7A, поэтому результат является сильным отрицательным косвенным свидетельством, но не окончательным диагнозом установленной платы.
+- для панели/T-CON конкретной TESLA сборки требуется точная маркировка/BOM; неподтверждённые каталожные данные по open-cell не считать фактом.
+- пункт Factory Menu `MEMC LD run led` не доказан как управление интерполяцией кадров; оставить в исходном положении.
+
+## 13. Решение по архитектуре
+
+Приоритет для настоящей лёгкой MEMC:
+1. Найти выделенный аппаратный motion-estimation/motion-compensation engine в SoC, display/PQ engine или внешнем scaler/MEMC ASIC.
+2. Найти точный документированный vendor API/driver и подтвердить режимы/параметры.
+3. Проверить, проходит ли через тот же блок Android video, YouTube и физический HDMI Xbox.
+4. Только после этого создавать системный адаптер и пользовательское меню MEMC.
+
+Не использовать в качестве замены:
+- APK с фиктивным переключателем MEMC;
+- CPU/GPU optical-flow в фоне;
+- AFR как якобы интерполяцию;
+- изменение случайных settings keys, sysfs, Factory Menu, PQ COM или NVRAM;
+- прошивку от другой модели/ревизии;
+- фоновые 4K software interpolation.
+
+ViMu AFR может менять частоту вывода на совместимом дисплейном режиме и уменьшать judder/cadence mismatch, но не создаёт промежуточные кадры. Для Xbox HDMI AFR ViMu не применим; Game Mode влияет на задержку, а не включает MEMC.
+
+## 14. Следующие безопасные проверки
+
+Проводить только чтение, сначала без root:
+1. Получить дампы/описания TV vendor services: `tv-mtkdmservice-hal-1-0`, `tv-mtkmtalservice-hal-1-0`, `tv-mtkrm-hal-1-0`, `tv-mtktvapi-1-0`, `tv-mtktvfactory-1-0`.
+2. Прочитать указанные vendor config XML/INI, особенно `feature.xml`, `feature_default.xml`, `tv-settings-configs.xml`, `VendorPlayer.cfg`, `hwcomposer13.ini` и `utopia.conf`.
+3. Проанализировать экспортируемые символы и строковые таблицы `hwcomposer.m7332.so`, `gralloc.m7332.so`, `kdrv_alg`, `kdrv_xc` (без загрузки чужих бинарников/прошивок на телевизор).
+4. Если права не позволяют читать файлы/узлы — зафиксировать отказ, не обходить его случайной записью/изменением политики безопасности.
+5. Запустить контролируемое воспроизведение тестового видео с известной частотой кадров и повторить read-only измерения; отдельно проверять встроенный YouTube и HDMI вход, не смешивая счётчики HOME UI с воспроизведением.
+
+## 15. Источники проекта
+
+- [MEMC профиль устройства](MEMC_PROFILE.json)
+- [Аппаратная архитектура системной MEMC](SYSTEM_MEMC_HARDWARE_RU.md)
+- [Инструкция анализа PQ backend](PROBE_RESULTS_GUIDE_RU.md)
+- [README MEMC](README_RU.md)
+- [Репозиторий устройства](https://github.com/l3xtownbeats/TESLA-55BUS906)
+
+---
+*Журнал дополняется новыми read-only выводами. Каждый результат помечать как подтверждённый, косвенный, неподтверждённый или недоступный из-за прав; не превращать имена компонентов в утверждение о MEMC без документации/теста.*

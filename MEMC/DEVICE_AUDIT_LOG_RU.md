@@ -536,3 +536,44 @@ SurfaceFlinger снят в состоянии launcher/Home, Smart video mode = 
 
 **Безопасность:** все проверки этого этапа остаются read-only. Не трогать Factory Menu/PQ COM, NVRAM, неизвестные ioctl, register access или firmware. Никакие команды включения MJC пока не предлагаются.
 
+## 26. Проверка FRC-R2 в открытом исходном коде именно M7332
+
+Проверены SoC-specific исходники TCLOpenSource/mt9221, revision 098aa173622fa59a5531b9b01d8f9fc3b0e539f8:
+
+- drivers/mstar2/hal/m7332/r2/mhal_r2.c
+- drivers/mstar2/hal/m7332/r2/mhal_r2_reg.h
+- drivers/mstar2/hal/m7332/mbx/mhal_mbx_interrupt_reg.h
+- drivers/mstar2/hal/m7332/mbx/mhal_mbx_interrupt.c
+- drivers/mstar2/hal/m7332/mbx/mhal_mbx.c
+- drivers/mstar2/drv/mbx/mdrv_mbx.c
+- drivers/mstar2/drv/mbx/mdrv_mbx.h
+
+### 26.1. FRC mailbox присутствует, но не доказывает интерполяцию
+
+В M7332 HAL описан mailbox между Host0 и frc_r2 (Host1): FRC interrupt registers, FRC CPU interrupt registers и роль E_MBX_ROLE_FRC / E_MBX_CPU_R2FRC. В общем mailbox-драйвере предусмотрены отдельная отправка сообщений в роль FRC, обработка FRC IRQ и отображение FRC register aperture при CONFIG_MP_PLATFORM_FRC_MAPPING.
+
+Это доказывает, что в открытом дереве есть инфраструктура обмена сообщениями с FRC-R2. Само наличие этой инфраструктуры не доказывает, что FRC-R2 является MEMC-движком конкретного телевизора, что соответствующая опция включена в его сборке или что этот блок генерирует промежуточные кадры.
+
+### 26.2. Критическое ограничение: R2 HAL M7332 прямо сообщает «Chip not support»
+
+В drivers/mstar2/hal/m7332/r2/mhal_r2.c функции MHal_FRC_R2_Disable(void) и MHal_FRC_R2_Enable(U32 u32Addr) содержат только вызов MHAL_R2_DEBUG("Chip not support.\n").
+
+Следовательно, открытая SoC-specific реализация M7332 не предоставляет рабочего метода запуска/остановки FRC-R2: эти методы являются заглушками. Это сильное отрицательное свидетельство именно против попытки включать MEMC через FRC-R2 API. Нельзя вызывать generic mailbox-команды или писать в регистры на основании одного наличия FRC mailbox.
+
+### 26.3. Что этот результат НЕ исключает
+
+Заглушка FRC-R2 не доказывает отсутствие любого motion processing на M7332. MJC может быть реализован другим путём в XC/PQ/scaler/TV stack, например через kdrv_xc, kdrv_alg, Utopia или закрытый vendor TV API. В доступных проверенных исходниках точный MJC setter, его параметры и соответствие аппаратному ME/MC пока не установлены.
+
+### 26.4. Чужой пример MEMC не переносить на TESLA
+
+В открытом дереве другого SoC TCLOpenSource/mt9653 найден отдельный DRM FRC/MEMC implementation (mtk_tv_drm_video_frc.c) с pqu_send_cmd, MEMC modes и уровнями. Это полезно только как пример архитектуры на другом поколении/SoC. Его command IDs, структуры, firmware mailbox и режимы нельзя применять к M7332/S906 без независимого подтверждения совместимости.
+
+## 27. Решение по активации и безопасный следующий шаг
+
+1. Не использовать FRC-R2 Enable/Disable, generic FRC mailbox, произвольные register writes, неизвестные ioctl, sysfs/NVRAM или команды из MT9653.
+2. Подтверждённый на TESLA ключ меню tv_picture_advanced_video_MJC остаётся наиболее прямой доступной точкой входа. В первую очередь проверять наличие MJC в штатном TV Picture / Advanced Video UI при обычном режиме изображения. Если пункт отображается, менять его только штатным меню телевизора и проверять, меняется ли визуальное поведение; Game/PC/ALLM режимы могут ограничивать обработку движения.
+3. Для программной активации сначала требуется найти реальную цепочку TV Settings UI → vendor HIDL/Utopia setter → XC/PQ. Сейчас конкретный setter на M7332 не найден. Поэтому безопасной и подтверждённой ADB-команды активации пока нет.
+4. Приоритет дальнейшего реверс-инжиниринга — строки и символы kdrv_xc.ko, kdrv_alg.ko, libutopia.so, vendor.mediatek.tv.mtktvapi@1.0.so, vendor.mediatek.tv.mtktvfactory@1.0.so, custom TV API библиотеки и APK штатных TV Settings/Live TV. Искать MJC effect, motion/judder, deblur/dejudder, PQ/XC setters и вызовы из приложения настроек. Только после установления точной сигнатуры и диапазона параметров рассматривать ограниченный тест.
+5. Никаких команд активации не выполнять до идентификации API: неизвестный mailbox или register write способен зависить видеотракт, вывести изображение из строя или вызвать нестабильность.
+
+**Итог на текущем уровне доказательств:** MJC-пункт конфигурации на TESLA подтверждён; общий FRC-R2 mailbox в открытом M7332 BSP обнаружен; но FRC-R2 enable/disable для M7332 — заглушки «Chip not support». Полноценная аппаратная MJC-интерполяция через отдельный XC/PQ путь остаётся возможной, но ещё не доказана, а рабочий setter не найден.

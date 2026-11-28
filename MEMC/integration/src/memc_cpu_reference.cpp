@@ -51,14 +51,23 @@ static Motion search(const Nv12View& a, const Nv12View& b,
     return best;
 }
 
-bool interpolate_midpoint_nv12(const Nv12View& first,
-                               const Nv12View& second,
-                               Nv12Buffer* out,
-                               int block_size,
-                               int search_radius) {
+static int scale_motion(int value, uint32_t numerator, uint32_t denominator) {
+    const int64_t magnitude = value < 0 ? -int64_t(value) : int64_t(value);
+    const int64_t scaled = (magnitude * numerator + denominator/2) / denominator;
+    return value < 0 ? -int(scaled) : int(scaled);
+}
+
+bool interpolate_at_nv12(const Nv12View& first,
+                         const Nv12View& second,
+                         Nv12Buffer* out,
+                         uint32_t time_num,
+                         uint32_t time_den,
+                         int block_size,
+                         int search_radius) {
     if (!out || !first.y || !second.y || !first.uv || !second.uv ||
         first.width != second.width || first.height != second.height ||
         first.width <= 0 || first.height <= 0 ||
+        time_den == 0 || time_num == 0 || time_num >= time_den ||
         (first.width & 1) || (first.height & 1) ||
         first.y_stride < first.width || second.y_stride < second.width ||
         first.uv_stride < first.width || second.uv_stride < second.width ||
@@ -94,11 +103,13 @@ bool interpolate_midpoint_nv12(const Nv12View& first,
     size_t k=0;
     for (int by=0; by<h; by+=block_size) for (int bx=0; bx<w; bx+=block_size,++k) {
         const Motion m=fwd[k];
+        const int fdx=scale_motion(m.dx,time_num,time_den);
+        const int fdy=scale_motion(m.dy,time_num,time_den);
         for (int j=0;j<block_size && by+j<h;++j)
             for (int i=0;i<block_size && bx+i<w;++i) {
                 const int sx=bx+i, sy=by+j;
-                const int tx=sx + (m.dx>=0 ? (m.dx+1)/2 : (m.dx-1)/2);
-                const int ty=sy + (m.dy>=0 ? (m.dy+1)/2 : (m.dy-1)/2);
+                const int tx=sx + fdx;
+                const int ty=sy + fdy;
                 if (tx>=0 && tx<w && ty>=0 && ty<h) {
                     const size_t p=size_t(ty)*w+tx;
                     accum[p] += first.y[size_t(sy)*first.y_stride+sx];
@@ -106,11 +117,14 @@ bool interpolate_midpoint_nv12(const Nv12View& first,
                 }
         }
         const Motion n=bwd[k];
+        const uint32_t reverse_num=time_den-time_num;
+        const int bdx=scale_motion(n.dx,reverse_num,time_den);
+        const int bdy=scale_motion(n.dy,reverse_num,time_den);
         for (int j=0;j<block_size && by+j<h;++j)
             for (int i=0;i<block_size && bx+i<w;++i) {
                 const int sx=bx+i, sy=by+j;
-                const int tx=sx + (n.dx>=0 ? (n.dx+1)/2 : (n.dx-1)/2);
-                const int ty=sy + (n.dy>=0 ? (n.dy+1)/2 : (n.dy-1)/2);
+                const int tx=sx + bdx;
+                const int ty=sy + bdy;
                 if (tx>=0 && tx<w && ty>=0 && ty<h) {
                     const size_t p=size_t(ty)*w+tx;
                     accum[p] += second.y[size_t(sy)*second.y_stride+sx];
@@ -133,6 +147,14 @@ bool interpolate_midpoint_nv12(const Nv12View& first,
                             unsigned(second.uv[size_t(y)*second.uv_stride+x]))/2);
     }
     return true;
+}
+
+bool interpolate_midpoint_nv12(const Nv12View& first,
+                               const Nv12View& second,
+                               Nv12Buffer* out,
+                               int block_size,
+                               int search_radius) {
+    return interpolate_at_nv12(first,second,out,1u,2u,block_size,search_radius);
 }
 
 } // namespace tesla_memc

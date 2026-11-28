@@ -14,9 +14,11 @@
     "native_resolution": "3840x2160",
     "native_refresh_rate_hz": 60,
     "panel_family_code": "RDL550WY (third-party repair database association for TESLA 55S906BUS; chassis label in that listing differs from service-screen Core/Board)",
-    "panel_cell_manufacturer": "unconfirmed",
-    "panel_cell_technology": "likely IPS/ADS-family based on 178/178 viewing-angle and 1200:1 published specs; exact technology not printed in TESLA specification",
-    "panel_evidence_note": "BOE HV550QUB-F70 Rev2.0 ADS cell is associated with RDL550WY in another TV model/chassis; do not assume same cell revision or supplier in this TESLA unit. LG Display is not confirmed."
+    "panel_cell_manufacturer": "unconfirmed; RDL550WY family linked to LG Display LC550EQC-SMA4 in Skyworth 55G3A module 7694-55G3A0-KL00; related Skyworth 9K54B-55G7A uses BOE HV550QUB-F70",
+    "panel_cell_technology": "IPS if LG LC550EQC-SMA4; ADS if BOE HV550QUB-F70; exact open-cell installed in TESLA 7694-55G7A0-TB01 unknown",
+    "panel_evidence_note": "BOE HV550QUB-F70 Rev2.0 ADS cell is associated with RDL550WY in another TV model/chassis; do not assume same cell revision or supplier in this TESLA unit. LG Display is not confirmed.",
+    "oem_platform_family": "Strong Skyworth OEM/ODM linkage indicated by Core/Board 9K53G/55G7A, Panel Version 7694-55G7A0-TB01 and SKY_ PQ/AQ naming; exact retail-equivalent Skyworth model not confirmed",
+    "panel_memc_evidence": "Panelook lists embedded MEMC circuit on specific LG LC550EQC-SMA4 and BOE HV550QUB-F70 Rev2.0 open-cell variants for 120Hz from 60Hz input. Related end-product SKYWORTH 9K54B-55G7A/MT9602_G7A spec explicitly says MEMC No. Therefore panel-cell specification alone is not proof of active MEMC in TESLA."
   },
   "feature": "MEMC",
   "requested_scope": "global_display_pipeline",
@@ -100,6 +102,7 @@
     "backend_confirmed": false,
     "full_memc_possible_now": false,
     "safe_current_alternative": "ViMu AFR for films only, if multiple display modes are exposed",
-    "ram_cleaner_impact": "none"
+    "ram_cleaner_impact": "none",
+    "safe_next_step": "Obtain exact Skyworth service specification/BOM for LCM 7694-55G7A0-TB01 and mainboard 9K53G/55G7A; identify open-cell and T-CON, then locate documented MEMC control API"
   }
 }

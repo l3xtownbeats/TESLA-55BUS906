@@ -577,3 +577,54 @@ SurfaceFlinger снят в состоянии launcher/Home, Smart video mode = 
 5. Никаких команд активации не выполнять до идентификации API: неизвестный mailbox или register write способен зависить видеотракт, вывести изображение из строя или вызвать нестабильность.
 
 **Итог на текущем уровне доказательств:** MJC-пункт конфигурации на TESLA подтверждён; общий FRC-R2 mailbox в открытом M7332 BSP обнаружен; но FRC-R2 enable/disable для M7332 — заглушки «Chip not support». Полноценная аппаратная MJC-интерполяция через отдельный XC/PQ путь остаётся возможной, но ещё не доказана, а рабочий setter не найден.
+
+
+## 28. Адресное исследование цепочки MJC → TV Settings → HIDL/Utopia → XC/PQ (2026-11-29)
+
+### 28.1. Повторная проверка семантики MJC на независимом дампе
+
+В публичном дампе Xiaomi Mi TV A2 / Tarzan (платформа M7632, не M7332) в `vendor/etc/tv-settings-configs.xml` обнаружен тот же ключ `tv_picture_advanced_video_MJC` внутри `advanced_video`; в профиле Funai есть отдельный пункт `MJC` рядом с `Effect`. Это подтверждает, что ключ используется MediaTek TV Settings framework и является отдельной настройкой раздела улучшения видео. Однако файл не раскрывает её backend или способ генерации кадров.
+
+В том же чужом дампе `vendor/etc/selinux/vendor_property_contexts` есть запись `vendor.mtk.mjc`. Это только SELinux property context: он разрешает/классифицирует свойство, но не доказывает, что свойство читается кодом или включает MEMC. Платформа — M7632; переносить наличие/значение property на M7332 нельзя.
+
+Источники:
+- https://github.com/andreock/mi_tv_a2_tarzan/blob/1308d69c82b7e00a78616c3da2617d3036a63d40/firmware_dump/vendor/etc/tv-settings-configs.xml
+- https://github.com/andreock/mi_tv_a2_tarzan/blob/1308d69c82b7e00a78616c3da2617d3036a63d40/firmware_dump/vendor/etc/selinux/vendor_property_contexts
+
+### 28.2. Что уже известно именно о TESLA M7332
+
+- `tv_picture_advanced_video_MJC` действительно присутствует в локальном `/vendor/etc/tv-settings-configs.xml`, профиль `customer=mtk`, раздел `advanced_video`.
+- В профиле `customer=funai` присутствует UI-пункт `MJC` рядом с `Effect`.
+- `utopia.conf` включает `MODULE_XC=1`, `MODULE_PQ=1`, `MODULE_MVOP=1`, `MODULE_VDEC_EX=1`.
+- Загружены `kdrv_xc`, `kdrv_alg`, `utpa2k`; запущены MediaTek TV API / Factory / MTAL / RM services и MStar MMDISP service.
+- В init configuration указана загрузка `kdrv_xc.ko`; это связывает XC-драйвер с реальной инициализацией TV stack.
+- В VINTF нет отдельного HAL с именем MJC/MEMC. Возможный метод управления может быть частью общего TV Display/Config/Custom API или закрытого Utopia API.
+- В открытом SoC-specific M7332 BSP реализация FRC-R2 Enable/Disable — заглушки `Chip not support`; этот маршрут для включения MEMC исключён из безопасных кандидатов.
+
+### 28.3. Новая гипотеза и ограничения
+
+Проверить, используется ли на M7332 property `vendor.mtk.mjc`, но только чтением `getprop` и проверкой локального `vendor_property_contexts`. Нельзя создавать/менять это свойство на основании чужого M7632 дампа. Также нужно найти, как штатный Android TV Settings формирует MJC preference и какой TV API получает значение. Совпадение XML-ключа само по себе не раскрывает тип значения, default, enum, setter, разрешения доступа или область действия (встроенное видео / HDMI).
+
+### 28.4. Исправленный адресный сборщик
+
+Создан `MEMC/collect_mjc_xc_pq_probe.ps1`. Он выполняет адресный read-only сбор:
+- значения MJC/PQ/motion system properties и property contexts;
+- только чтение списков Android Settings system/global/secure;
+- пути APK штатных TV Settings / Live TV / TV Input;
+- TV HIDL services, XC/MiK/video sysfs metadata;
+- бинарные копии Utopia, OMX MStar, XC/ALG kernel modules, MMDISP, TV API/Factory/custom API и APK штатных приложений;
+- извлечение ASCII/UTF-16 строк из локальных копий с сохранением совпадений и SHA256.
+
+Сборщик сохраняет отчёт и ZIP на ПК. Он не выполняет `settings put`, `setprop`, `service call`, ioctl, root, sysfs/NVRAM writes, Factory Menu, adb push или flashing. Pull-файлы нужны для анализа на ПК; они не устанавливаются на телевизор.
+
+Запуск из PowerShell:
+```powershell
+adb connect 192.168.1.102:5555
+powershell -NoProfile -ExecutionPolicy Bypass -File .\MEMC\collect_mjc_xc_pq_probe.ps1 -Serial 192.168.1.102:5555
+```
+
+### 28.5. Критерий перехода к включению
+
+Не вызывать неизвестный property setter, HIDL transaction, ioctl или регистр. Следующий проверяемый результат должен связать UI preference с конкретным методом TV API/Utopia/XC/PQ и допустимыми значениями. Только после этого возможен ограниченный toggle test. Даже обнаружение `vendor.mtk.mjc` на TESLA будет лишь промежуточным результатом, пока не найден consumer этого property и не подтверждена связь с ME/MC interpolation.
+
+**Текущий вердикт:** сильная и конкретная точка входа для дальнейшего реверс-инжиниринга найдена — MJC preference в штатном TV Settings и связанный XC/PQ stack. Подтверждённой безопасной ADB-команды активации пока нет; утверждать, что MEMC уже включён или что он выдаёт промежуточные кадры, нельзя.

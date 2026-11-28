@@ -37,3 +37,6 @@ Android-приложение не может добавить полноценн
 - [Read-only ADB диагностика](collect_memc_report.bat)
 - [Расширенная проверка OEM PQ/MEMC backend (BAT)](collect_pq_backend_report.bat)
 - [Расширенная проверка OEM PQ/MEMC backend (PowerShell)](collect_pq_backend_report.ps1)
+
+- [Глубокий read-only аудит MediaTek HIDL / vendor PQ / MStar M7332](collect_m7332_deep_audit.ps1)
+- [Инструкция глубокого аудита и анализа результатов](PROBE_RESULTS_GUIDE_RU.md)

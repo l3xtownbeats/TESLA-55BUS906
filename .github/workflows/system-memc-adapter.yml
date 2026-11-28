@@ -7,6 +7,10 @@ on:
     branches: [main]
   workflow_dispatch:
 
+concurrency:
+  group: system-memc-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   host-build-and-test:
     runs-on: ubuntu-24.04

@@ -88,6 +88,7 @@ private class MemcRenderer(
     private var frameHeight = 1080
     private var motionWidth = 120
     private var motionHeight = 68
+    private var motionMipLevel = 6
     private var screenWidth = 1
     private var screenHeight = 1
     private var currentIndex = 0
@@ -215,6 +216,12 @@ private class MemcRenderer(
         frameHeight = newHeight
         motionWidth = (frameWidth + BLOCK_SIZE - 1) / BLOCK_SIZE
         motionHeight = (frameHeight + BLOCK_SIZE - 1) / BLOCK_SIZE
+        motionMipLevel = 0
+        var mipDimension = max(motionWidth, motionHeight)
+        while (mipDimension > 1) {
+            mipDimension = max(1, mipDimension / 2)
+            motionMipLevel++
+        }
         if (surfaceTexture != null) {
             surfaceTexture?.setDefaultBufferSize(frameWidth, frameHeight)
         }
@@ -235,7 +242,7 @@ private class MemcRenderer(
         GLES30.glGenTextures(1, names, 0)
         motionTexture = names[0]
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, motionTexture)
-        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_NEAREST)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR_MIPMAP_LINEAR)
         GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_NEAREST)
         GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_CLAMP_TO_EDGE)
         GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE)
@@ -291,6 +298,8 @@ private class MemcRenderer(
         GLES30.glUniform1f(GLES30.glGetUniformLocation(motionProgram, "uBlockSize"), BLOCK_SIZE.toFloat())
         drawQuad(motionProgram)
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, motionTexture)
+        GLES30.glGenerateMipmap(GLES30.GL_TEXTURE_2D)
     }
 
     private fun drawOutput(interpolate: Boolean, progress: Float, level: Int) {
@@ -319,6 +328,7 @@ private class MemcRenderer(
         GLES30.glUniform1f(GLES30.glGetUniformLocation(outputProgram, "uBlockSize"), BLOCK_SIZE.toFloat())
         GLES30.glUniform1f(GLES30.glGetUniformLocation(outputProgram, "uProgress"), progress)
         GLES30.glUniform1f(GLES30.glGetUniformLocation(outputProgram, "uStrength"), level / 10f)
+        GLES30.glUniform1f(GLES30.glGetUniformLocation(outputProgram, "uMotionMipLevel"), motionMipLevel.toFloat())
         GLES30.glUniform1i(GLES30.glGetUniformLocation(outputProgram, "uMemcEnabled"), if (interpolate) 1 else 0)
         drawQuad(outputProgram)
     }
@@ -550,7 +560,7 @@ private class MemcRenderer(
 
                 float confidence = photometric * consistency * evidence;
                 if (max(bestCost, reverseCost) > 0.20) confidence = 0.0;
-                outColor = vec4((bestMotion + vec2(16.0)) / 32.0, confidence, consistency);
+                outColor = vec4((bestMotion + vec2(16.0)) / 32.0, confidence, bestCost);
             }
         """
 
@@ -564,6 +574,7 @@ private class MemcRenderer(
             uniform float uBlockSize;
             uniform float uProgress;
             uniform float uStrength;
+            uniform float uMotionMipLevel;
             uniform int uMemcEnabled;
             in vec2 vTexCoord;
             out vec4 outColor;
@@ -591,6 +602,16 @@ private class MemcRenderer(
                 // On uncertain vectors, choose the closest original frame.
                 // This avoids double contours, shimmering and watery trails.
                 vec4 nearestFrame = (uProgress < 0.5) ? previous : current;
+
+                // Average block matching error at the last mip level. A sudden
+                // scene change makes most blocks fail simultaneously; don't
+                // interpolate across the cut or blend unrelated shots.
+                vec4 globalStats = textureLod(uMotion, vec2(0.5), uMotionMipLevel);
+                if (globalStats.a > 0.16) {
+                    outColor = nearestFrame;
+                    return;
+                }
+
                 float confidence = smoothstep(0.08, 0.70, motionData.b);
                 float warpAmount = confidence * uStrength;
                 outColor = mix(nearestFrame, motionWarp, warpAmount);

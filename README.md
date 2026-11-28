@@ -11,6 +11,7 @@
 - [Идентификация LCD-матрицы: RDL550WY, IPS/ADS и LG/BOE](MEMC/PANEL_IDENTIFICATION_RU.md)
 - [Исследование OEM/ODM-платформы SKYWORTH](MEMC/SKYWORTH_PLATFORM_LINK_RU.md)
 - [MEMC в официальном Metz Android TV и проверка OEM-меню](MEMC/METZ_MEMC_BACKEND_RU.md)
+- [Исследование METZ MUC7 как OEM-донора платы 9K53G](MEMC/METZ_DONOR_RESEARCH_RU.md)
 - [Международное исследование](MEMC/INTERNATIONAL_RESEARCH_RU.md)
 - [AFR для ViMu — уменьшение cadence judder, не MEMC](MEMC/VIMU_AFR_SETUP_RU.md)
 - [Профиль возможностей](MEMC/MEMC_PROFILE.json)

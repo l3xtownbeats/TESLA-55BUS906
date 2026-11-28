@@ -64,11 +64,21 @@
     },
     "mt9602_official_max_refresh_hz": 60,
     "chassis_identity_crosscheck": {
-      "factory_menu_identity_from_project_materials": "9K53G / 55G7A",
+      "factory_menu_screenshot_path": "Screenshot_2026-11-28_222457.png",
+      "factory_menu_core_board": "9K53G / 55G7A",
+      "factory_menu_board_version": "9K53G_55G7A_V001_20200921",
+      "factory_menu_identity_directly_confirmed": true,
       "third_party_repair_catalog_entry": "TESLA 55S906BUS / 9K53K / RDL550WY",
-      "exact_same_hardware_revision_confirmed": false,
-      "status": "identity_conflict_unresolved",
-      "action": "Read-only audit plus physical mainboard silkscreen and panel label check; do not overwrite factory identity based only on third-party catalog."
+      "physical_pcb_silkscreen_independently_verified": false,
+      "interpretation": "The repository's Factory Menu screenshot is direct evidence for this TV's reported 9K53G/55G7A identity. The third-party 9K53K catalog entry conflicts and must not override it; verify the physical PCB only if board-level work is required.",
+      "status": "factory_menu_identity_confirmed_physical_pcb_unverified"
+    },
+    "factory_menu_memc_ld_run_led": {
+      "screenshot_path": "Screenshot_2026-11-28_222828.png",
+      "factory_menu_version": "V0.0.6",
+      "displayed_value": "Off",
+      "confirmed_as_frame_interpolation_control": false,
+      "action": "Do not toggle without exact service documentation."
     }
   },
   "safety": {

@@ -654,3 +654,82 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\MEMC\collect_mjc_xc_pq_pro
 4. Прежде чем обсуждать изменение значения, подтвердить backend setter, допустимые значения, применимость к M7332 и последствия для разных входов (встроенный плеер и HDMI).
 
 **Текущий статус:** наблюдение «MEMC LD LED run OFF» — важнейшая новая зацепка; функциональная семантика строки ещё не установлена. Безопасного подтверждённого способа активации пока нет.
+
+
+## 30. Разбор полного DEEP READ-ONLY аудита M7332 (2026-11-29)
+
+Источник: пользователь передал полный файл `TESLA 55S906BUS / MStar M7332 - DEEP READ-ONLY PQ/MEMC AUDIT`, сбор около 04:44:59 +05:00. Проверяемая платформа: Tesla S906 / SW4H / M7332, Android 10, fingerprint `Tesla/SW4H_Tesla/SW4H:10/QTG3.200617.002/20220523:user/release-keys`.
+
+### 30.1. Подтверждённые точки входа MJC/PQ
+
+- `/vendor/etc/tv-settings-configs.xml`: профиль `customer="mtk"`, раздел `advanced_video` содержит `tv_picture_advanced_video_MJC`. В отдельном профиле `customer="funai"` есть UI пункт `MJC`. Это доказывает наличие MJC preference в штатной конфигурации Settings, но не доказывает, что текущая модель/панель разрешает эту функцию.
+- `/vendor/etc/utopia.conf`: `MODULE_XC=1`, `MODULE_PQ=1`, `MODULE_MVOP=1`, `MODULE_VDEC_EX=1`; также перечислены DIP/ACE/DLC и другие TV-модули.
+- `/proc/modules`: загружены `kdrv_xc`, `kdrv_alg`, `mdrv_ldm`, `utpa2k`, `mik`, `mstar_fbdev_mi`, `dtv_driver`. `kdrv_xc` имеет зависимости от `mdrv_ldm`, `utpa2k`, `kdrv_dolby_vision`, `kdrv_alg`.
+- Init-конфигурация загружает `/vendor/lib/modules/kdrv_xc.ko` и `xcker.ko`. Работают MStar MMDISP и MediaTek TV API / Factory / MTAL / RM HAL processes.
+- Найдены `libutopia.so`, `libOMX.MStar.so`, MStar MMDISP implementation и MediaTek TV API/Factory/custom API библиотеки; найдены `fwVPU.bin` и `fwVPU_VLC.bin`.
+- В kernel thread inventory есть `DISP_PQ_Delay_M`, `DMS_SetMVOP`, `XC_MMA_CONTROL`, `VDEC_EX_Task`, `VDEC_CALLBACK_T`, `Trick_Bob_Main`, `Trick_Bob_Sub`. Это показывает активные display/PQ, scaler/MVOP и decode subsystems. Названия потоков не являются доказательством MEMC: `Trick_Bob` нельзя приравнивать к motion-compensated interpolation.
+- VINTF содержит общие MTK TV API / Factory / Custom / MTAL / RM и MStar MMDISP interfaces, но не отдельный HAL с именем MJC/MEMC. Setter может находиться внутри общего TV Display/Config/Custom API или Utopia.
+- В конфигурации `VendorPlayer.cfg` перечислены `libmtkcmpb.so` и `libmtkstrm_player.so`; сами имена и комментарии о player plugins не устанавливают связь с MEMC.
+- В Android property inventory не найдено отдельного значения MJC/MEMC/motion; это не исключает приватный HAL/Utopia путь или свойство с другим именем.
+
+### 30.2. Почему текущий отчёт не подтверждает активную интерполяцию кадров
+
+- Android Display Manager показывает только 1920x1080 @ 60 Hz. MStar HAL dump отдельно показывает timing/panel 3840x2160 и масштабирование OSD 1920x1080 -> 3840x2160. Это не доказательство 120 Hz панели или включённого MEMC.
+- SurfaceFlinger был снят с Home screen, не под активным видеороликом. В нём `Smart 90 for video detection: off`, `Smart video mode: off`, refresh 60 Hz. Эти поля не доказывают и не опровергают MJC во время воспроизведения.
+- Media metrics подтверждает использование ViMu кодека `OMX.MS.AVC.Decoder` для AVC 1920x1080. Это vendor hardware decode, не frame interpolation.
+- Codec XML содержит MStar AVC/HEVC/VP9/AV1 decoder entries и performance limits. Декодирование и измеренная производительность не равны ME/MC-построению промежуточных кадров.
+- SurfaceFlinger missed-frame counters накоплены на протяжении работы системы; это не измерение задержек конкретного ролика.
+- `dumpsys media.codec` вернул `Can't find service`, хотя процесс `media.codec` виден в `ps -A`; данная ошибка не означает отсутствия codec daemon.
+- `/sys/class/scaler/scaler`, `/sys/class/mik/mik!video`, framebuffer и local dimming platform nodes найдены, но текущий аудит не извлёк их управляющие атрибуты.
+- Все прежние локальные string-scan записи в отчёте содержат `[SCAN ERROR]` одновременно с сообщением adb pull об успешной передаче файла. Это не достоверное отсутствие совпадений, а ошибка самого этапа сканирования/обработки stdout. Результаты scan пока не использовать как отрицательное доказательство.
+
+### 30.3. Важное различие названий
+
+`tv_picture_advanced_video_MJC` — штатный UI preference идентификатор. Надпись `MEMC LD LED run OFF` в сервисном меню — отдельное пользовательское наблюдение. Пока не установлена связь между этими двумя сущностями. Не считать, что `OFF` у сервисной строки равен значению preference MJC или общему MEMC enable.
+
+### 30.4. Следующий исследовательский шаг
+
+Приоритет — провести адресный read-only probe из `MEMC/collect_mjc_xc_pq_probe.ps1` и исследовать строки штатных TV Settings APK, TV API/Factory/Custom API, MMDISP, Utopia и XC/PQ libraries. Пробник читает свойства, Android Settings lists, service inventories, sysfs metadata, копирует отдельные бинарники на ПК и извлекает ASCII/UTF-16 строки с SHA256. Он не изменяет TV: никаких `settings put`, `setprop`, `service call`, ioctl, sysfs/NVRAM writes, root или flash.
+
+---
+
+## 31. Проверка M7332 FRC-R2 пути в открытом BSP (2026-11-29)
+
+Проверен исходный код именно каталога `drivers/mstar2/hal/m7332/r2/` в репозитории `TCLOpenSource/mt9221`, commit `098aa173622fa59a5531b9b01d8f9fc3b0e539f8`.
+
+Файл `mhal_r2.c` содержит реализации:
+```c
+#if defined(CONFIG_MSTAR_FRC_R2)
+void MHal_FRC_R2_Disable(void)
+{
+    MHAL_R2_DEBUG("Chip not support.\\n");
+}
+void MHal_FRC_R2_Enable(U32 u32Addr)
+{
+    MHAL_R2_DEBUG("Chip not support.\\n");
+}
+#endif
+```
+
+То есть FRC-R2 Enable/Disable путь для M7332 в этом открытом BSP является заглушкой: при вызове он только пишет `Chip not support.` и не выполняет аппаратную настройку. `mhal_r2.h` только объявляет эти методы, а `mhal_r2_reg.h` добавляет базовый адрес FRC при включённом `CONFIG_MSTAR_FRC_R2`/platform mapping; это не отменяет заглушку в реализации.
+
+Исходники:
+- https://github.com/TCLOpenSource/mt9221/blob/098aa173622fa59a5531b9b01d8f9fc3b0e539f8/drivers/mstar2/hal/m7332/r2/mhal_r2.c
+- https://github.com/TCLOpenSource/mt9221/blob/098aa173622fa59a5531b9b01d8f9fc3b0e539f8/drivers/mstar2/hal/m7332/r2/mhal_r2.h
+- https://github.com/TCLOpenSource/mt9221/blob/098aa173622fa59a5531b9b01d8f9fc3b0e539f8/drivers/mstar2/hal/m7332/r2/mhal_r2_reg.h
+
+**Ограничение вывода:** это исключает только данный публичный FRC-R2 путь как готовый механизм включения MEMC. Это не доказывает, что MJC не реализован отдельно внутри закрытого MStar XC/PQ/Utopia/MediaTek TV stack. Не пытаться «разблокировать» R2 простым включением CONFIG или записью FRC-регистров.
+
+---
+
+## 32. Текущая задача: разобраться с заблокированной строкой сервисного меню
+
+Пользователь уточнил, что строка сервисного меню `MEMC LD LED run OFF` не переключается на `ON`, и отдельно потребовал именно разблокировать её.
+
+Цель следующего этапа — не подменить надпись и не принудительно записать неизвестный параметр, а найти причину блокировки и установить, относится ли строка к:
+1. реальному MEMC/MJC enable;
+2. диагностической команде/статусу `run`;
+3. LED/Local Dimming test path;
+4. полю, которое блокируется по chassis/panel/project ID или отсутствию аппаратного feature flag.
+
+Нельзя пока заявлять, что строка является переключателем frame interpolation. Нужна идентификация страницы меню, соседних пунктов и реального setter/backend в штатных APK/HAL. До установления этого не менять NVRAM/PQ data, service menu values, sysfs, vendor properties или регистры. Следующая безопасная точка исследования — targeted MJC probe и анализ локально извлечённых строк/метаданных; после этого можно выяснить, где и почему UI блокирует пункт.

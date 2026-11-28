@@ -1,8 +1,6 @@
 name: MEMC Android TV APK
 
 on:
-  push:
-    branches: [memc-android-app-build]
   pull_request:
     branches: [main]
   workflow_dispatch:

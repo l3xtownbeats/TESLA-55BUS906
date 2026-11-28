@@ -24,7 +24,8 @@
 - TESLA 55S906BUS / Tesla S906.
 - Android TV 10, API 29; firmware `A.10.0.0_9602_H_EU_0.0.1`.
 - Factory software prefix: `MTK9602`.
-- Factory Menu Core/Board: `9K53G / 55G7A`.
+- Factory Menu Core/Board: `9K53G / 55G7A` (directly visible in repository screenshot `Screenshot_2026-11-28_222457.png`).
+- Factory Menu Board Version: `9K53G_55G7A_V001_20200921` (visible in the same factory information screen).
 - Panel Version: `7694-55G7A0-TB01_V003_20200813`.
 - PQ Version: `SKY_7694-55G7A0-TB01_V001_20200713`.
 - Модель заявлена как 4K, нативный режим панели — 60 Hz. Точные open-cell и T-CON этой сборки пока не подтверждены физической маркировкой.
@@ -35,7 +36,7 @@
 2. Близкая, но не идентичная платформа Skyworth `9K54B-55G7A / MT9602_G7A` в сервисной спецификации прямо имеет `MEMC: No`. Это сильный отрицательный признак, но не доказательство именно для TESLA `9K53G/55G7A`.
 3. Для MT9612 MediaTek отдельно заявляет 4K60 MEMC. Его возможности нельзя переносить на MT9602.
 4. Руководство некоторых Metz Android TV содержит системный пункт MEMC. Связь OEM-семейства Metz/Skyworth с частью номеров плат TESLA — повод исследовать vendor software, но не доказательство наличия backend в TESLA.
-5. Factory Menu `MEMC LD run led — Off` не подтверждена как управление интерполяцией. Не менять её.
+5. На снимке Factory Menu V0.0.6 `Screenshot_2026-11-28_222828.png` видна строка `MEMC LD run led — Off`. Она не подтверждена как управление интерполяцией; не менять её.
 
 ## Дополнительная сверка по официальной спецификации TESLA 55S906BUS
 

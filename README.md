@@ -8,6 +8,7 @@
 
 - [Техническое решение по полноценной глобальной MEMC](MEMC/REAL_MEMC_DECISION_RU.md)
 - [Полный аудит спецификации](MEMC/SPECIFICATION_AUDIT_RU.md)
+- [Идентификация LCD-матрицы: RDL550WY, IPS/ADS и LG/BOE](MEMC/PANEL_IDENTIFICATION_RU.md)
 - [AFR для ViMu — уменьшение cadence judder, не MEMC](MEMC/VIMU_AFR_SETUP_RU.md)
 - [Профиль возможностей](MEMC/MEMC_PROFILE.json)
 - [Read-only ADB диагностика базовых свойств](MEMC/collect_memc_report.bat)

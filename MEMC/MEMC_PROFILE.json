@@ -12,7 +12,11 @@
     "pq_version": "SKY_7694-55G7A0-TB01_V001_20200713",
     "factory_menu": "V0.0.6",
     "native_resolution": "3840x2160",
-    "native_refresh_rate_hz": 60
+    "native_refresh_rate_hz": 60,
+    "panel_family_code": "RDL550WY (third-party repair database association for TESLA 55S906BUS; chassis label in that listing differs from service-screen Core/Board)",
+    "panel_cell_manufacturer": "unconfirmed",
+    "panel_cell_technology": "likely IPS/ADS-family based on 178/178 viewing-angle and 1200:1 published specs; exact technology not printed in TESLA specification",
+    "panel_evidence_note": "BOE HV550QUB-F70 Rev2.0 ADS cell is associated with RDL550WY in another TV model/chassis; do not assume same cell revision or supplier in this TESLA unit. LG Display is not confirmed."
   },
   "feature": "MEMC",
   "requested_scope": "global_display_pipeline",

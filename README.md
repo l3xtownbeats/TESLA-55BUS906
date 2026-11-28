@@ -6,6 +6,7 @@
 
 Полноценная глобальная MEMC для фильмов LAMPA/ViMu, YouTube и Xbox HDMI пока не подтверждена на аппаратной платформе MT9602. Сервисная документация родственной платы 9K54B-55G7A указывает MEMC No; точная ревизия телевизора обозначена 9K53G/55G7A.
 
+- [Журнал read-only аудита устройства и видеотракта](MEMC/DEVICE_AUDIT_LOG_RU.md)
 - [Техническое решение по полноценной глобальной MEMC](MEMC/REAL_MEMC_DECISION_RU.md)
 - [Полный аудит спецификации](MEMC/SPECIFICATION_AUDIT_RU.md)
 - [Идентификация LCD-матрицы: RDL550WY, IPS/ADS и LG/BOE](MEMC/PANEL_IDENTIFICATION_RU.md)

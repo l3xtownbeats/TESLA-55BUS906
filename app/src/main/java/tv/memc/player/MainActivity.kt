@@ -45,6 +45,8 @@ class MainActivity : Activity() {
     private var player: ExoPlayer? = null
     private var outputSurface: android.view.Surface? = null
     private var pendingUri: Uri? = null
+    private var requestHeaders: Map<String, String> = emptyMap()
+    private var httpDataSourceFactory: DefaultHttpDataSource.Factory? = null
     private var isSeeking = false
     private var currentLevel = 5
     private val uiHandler = Handler(Looper.getMainLooper())
@@ -61,6 +63,7 @@ class MainActivity : Activity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         currentLevel = getPreferences(MODE_PRIVATE).getInt("memc_level", 5).coerceIn(0, 10)
         pendingUri = resolveMediaUri(intent)
+        requestHeaders = readRequestHeaders(intent)
         buildUi()
         glView.onSurfaceReady = { surface ->
             runOnUiThread {
@@ -80,6 +83,8 @@ class MainActivity : Activity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        requestHeaders = readRequestHeaders(intent)
+        httpDataSourceFactory?.setDefaultRequestProperties(requestHeaders)
         resolveMediaUri(intent)?.let {
             pendingUri = it
             startPlayback(it)
@@ -239,11 +244,11 @@ class MainActivity : Activity() {
 
     private fun ensurePlayer() {
         if (player != null) return
-        val requestHeaders = readRequestHeaders(intent)
         val httpFactory = DefaultHttpDataSource.Factory()
             .setUserAgent("MEMC/0.1.0 (Android TV)")
             .setAllowCrossProtocolRedirects(true)
             .setDefaultRequestProperties(requestHeaders)
+        httpDataSourceFactory = httpFactory
         val mediaSourceFactory = DefaultMediaSourceFactory(DefaultDataSource.Factory(this, httpFactory))
         val p = ExoPlayer.Builder(this)
             .setMediaSourceFactory(mediaSourceFactory)
@@ -354,10 +359,15 @@ class MainActivity : Activity() {
     }
 
     private fun readRequestHeaders(sourceIntent: Intent?): Map<String, String> {
-        val bundle = sourceIntent?.getBundleExtra("headers")
         val headers = linkedMapOf<String, String>()
+        val rawHeaders = sourceIntent?.extras?.get("headers")
+        val bundle = rawHeaders as? Bundle
         bundle?.keySet()?.forEach { key ->
             bundle.getString(key)?.takeIf { it.isNotBlank() }?.let { headers[key] = it }
+        }
+        val map = rawHeaders as? Map<*, *>
+        map?.forEach { (key, value) ->
+            if (key is String && value is String && value.isNotBlank()) headers[key] = value
         }
         return headers
     }

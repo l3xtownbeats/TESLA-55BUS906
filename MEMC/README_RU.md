@@ -28,3 +28,5 @@ Android-приложение не может добавить полноценн
 - [Инструкция AFR для ViMu](VIMU_AFR_SETUP_RU.md)
 - [Профиль возможностей](MEMC_PROFILE.json)
 - [Read-only ADB диагностика](collect_memc_report.bat)
+- [Расширенная проверка OEM PQ/MEMC backend (BAT)](collect_pq_backend_report.bat)
+- [Расширенная проверка OEM PQ/MEMC backend (PowerShell)](collect_pq_backend_report.ps1)

@@ -89,13 +89,27 @@
       "official_picture_technology": "800Hz SMO",
       "official_native_refresh_hz": "50/60",
       "official_os": "Android 10",
-      "smо_definition_as_memc_confirmed": false,
       "generic_metz_android_tv_manual_has_memc_ui": true,
       "exact_muc7000z_manual_contains_memc_confirmation": false,
       "official_firmware_package_found": false,
       "intended_use": "offline_vendor_software_and_hal_comparison_only",
       "flash_to_tesla_allowed": false,
-      "status": "promising_oem_donor_unverified"
+      "status": "promising_oem_donor_unverified",
+      "smo_definition_as_memc_confirmed": false,
+      "official_usb_update_procedure_available": true,
+      "official_muc7_ota_procedure_available": true,
+      "ota_guide_models_listed": [
+        "MUC7001",
+        "MUC7111"
+      ],
+      "exact_55muc7000z_listed_in_muc7_ota_guide": false,
+      "official_usb_example_archive": "MstarUpgrade_no_tvcerficatetvconfig_20210112",
+      "official_usb_example_archive_binary_found": false,
+      "official_usb_package_distribution": "Metz service to dealer/service technician via WeTransfer",
+      "tesla_factory_customer_id": "METZ CONSUMER ELECTRONICS GMBH",
+      "tesla_factory_customer_id_confirmed": true,
+      "compatibility_with_tesla_9k53g": false,
+      "useful_next_step": "Request/obtain exact 9K53G_55G7A_V001_20200921 / MTK9602 service package for offline inspection only"
     },
     "mt9602_public_source_audit": {
       "exact_tv_bsp_found": false,

@@ -1,0 +1,22 @@
+name: System MEMC hardware adapter
+
+on:
+  push:
+    branches: [system-memc-hardware-only]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  host-build-and-test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install CMake and compiler
+        run: sudo apt-get update && sudo apt-get install -y cmake g++
+      - name: Configure
+        run: cmake -S MEMC/system -B build -DCMAKE_BUILD_TYPE=Release
+      - name: Build
+        run: cmake --build build --parallel 2
+      - name: Test fail-closed behavior
+        run: ctest --test-dir build --output-on-failure

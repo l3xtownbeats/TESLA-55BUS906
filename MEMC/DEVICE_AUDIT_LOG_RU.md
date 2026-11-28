@@ -275,3 +275,17 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\MEMC\collect_m7332_deep_au
 **Критерий прогресса:** доказать наличие аппаратного ME/MC engine и документированного API/драйвера, затем отдельно подтвердить прохождение через этот блок Android video, встроенного YouTube и физического HDMI Xbox. Простое наличие HIDL, PQ-библиотеки, строки `MEMC` или scaler не закрывает эти требования.
 
 Статус этапа: сборщик и инструкции добавлены в репозиторий; сам новый сбор на устройстве ещё не выполнен. Результаты будут добавлены после получения отчёта с телевизора.
+## 17. Внешняя техническая зацепка: MEMC plane в другой открытой MediaTek TV-платформе
+
+В открытом ядре `TCLOpenSource/mt9653` найден пример device tree `arch/arm64/boot/dts/mediatek/mt5870.dtsi`, в котором задано `VIDEO_MEMC_NUM = <0x01>; /* number of HW MEMC */`. Рядом перечислены `VIDEO_PLANE_NUM`, `VIDEO_MGW_NUM` и `VIDEO_DMA_SCL_NUM`. В соответствующем `drivers/gpu/drm/mediatek/MTK_TV/mt5870/mtk_tv_drm_kms.c` код читает свойство `VIDEO_MEMC_NUM` из device tree как число MEMC-видеоблоков.
+
+Это доказывает, что в другой открытой MediaTek TV-платформе существует явная модель MEMC-ресурса в display pipeline. **Это не доказывает наличие такого блока на TESLA MT9602/M7332**: MT5870/MT9653 — другая платформа/ветка ПО, а само свойство нельзя переносить на плату 9K53G без совпадающего device tree, драйвера и аппаратного описания.
+
+Практическое применение этой зацепки: при анализе дампа TESLA отдельно искать device-tree узлы/свойства и бинарные строки `VIDEO_MEMC_NUM`, `VIDEO_PLANE_NUM`, `VIDEO_MGW_NUM`, `VIDEO_DMA_SCL_NUM`, а также DRM/HWC-код, который читает/использует такие параметры. Отсутствие этих имён в Android userspace не исключает закрытую MStar XC/PQ реализацию.
+
+Источники для сравнительного анализа:
+- `mt5870.dtsi`: https://github.com/TCLOpenSource/mt9653/blob/85db067ea371bb87753370ab99ced1e1f8ced3d8/arch/arm64/boot/dts/mediatek/mt5870.dtsi
+- `mtk_tv_drm_kms.c`: https://github.com/TCLOpenSource/mt9653/blob/85db067ea371bb87753370ab99ced1e1f8ced3d8/drivers/gpu/drm/mediatek/MTK_TV/mt5870/mtk_tv_drm_kms.c
+- M7332 Linux platform tree (для поиска реализации конкретных MStar-компонентов, не как доказательство MEMC): https://github.com/TCLOpenSource/mt9221/tree/master/drivers/mstar2/hal/m7332
+
+Статус: косвенная архитектурная зацепка из родственного класса TV SoC; точная применимость к MT9602/M7332 не установлена.

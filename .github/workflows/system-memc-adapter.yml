@@ -20,3 +20,23 @@ jobs:
         run: cmake --build build --parallel 2
       - name: Test fail-closed behavior
         run: ctest --test-dir build --output-on-failure
+
+  windows-script-parse:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Parse PowerShell audit collector
+        shell: pwsh
+        run: |
+          $tokens = $null
+          $errors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile(
+            "MEMC/collect_system_memc_audit.ps1",
+            [ref]$tokens,
+            [ref]$errors
+          ) | Out-Null
+          if ($errors.Count -gt 0) {
+            $errors | Format-List | Out-String | Write-Host
+            exit 1
+          }
+          Write-Host "PowerShell audit collector syntax is valid."

@@ -4,7 +4,7 @@ title TESLA 55S906BUS - Automatic System MEMC Audit
 
 set "AUDIT_DIR=%TEMP%\TeslaMEMC_AUDIT"
 set "SCRIPT=%AUDIT_DIR%\collect_system_memc_audit.ps1"
-set "SCRIPT_URL=https://raw.githubusercontent.com/l3xtownbeats/TESLA-55BUS906/system-memc-hardware-only/MEMC/collect_system_memc_audit.ps1"
+set "SCRIPT_URL=https://raw.githubusercontent.com/l3xtownbeats/TESLA-55BUS906/cf5c04bb5fd5671b43a8838168704ad8fc0960f7/MEMC/collect_system_memc_audit.ps1"
 set "TV_TARGET=192.168.1.102:5555"
 
 echo ============================================================
@@ -15,7 +15,8 @@ echo.
 if not exist "%AUDIT_DIR%" mkdir "%AUDIT_DIR%"
 if errorlevel 1 goto :fail
 
-echo [1/3] Downloading current audit script...
+echo [1/3] Downloading pinned corrected audit script...
+if exist "%SCRIPT%" del /f /q "%SCRIPT%"
 powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "$ErrorActionPreference='Stop'; [Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12; try { Invoke-WebRequest -UseBasicParsing -Uri $env:SCRIPT_URL -OutFile $env:SCRIPT; if (!(Test-Path -LiteralPath $env:SCRIPT) -or (Get-Item -LiteralPath $env:SCRIPT).Length -lt 1000) { throw 'Downloaded script is missing or too small.' }; Write-Host '[OK] Script downloaded.' -ForegroundColor Green } catch { Write-Host ('DOWNLOAD ERROR: ' + $_.Exception.Message) -ForegroundColor Red; exit 1 }"
 if errorlevel 1 goto :fail
 

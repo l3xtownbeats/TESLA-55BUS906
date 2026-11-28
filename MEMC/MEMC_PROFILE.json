@@ -19,7 +19,7 @@
     "panel_evidence_note": "BOE HV550QUB-F70 Rev2.0 ADS cell is associated with RDL550WY in another TV model/chassis; do not assume same cell revision or supplier in this TESLA unit. LG Display is not confirmed.",
     "oem_platform_family": "Very strong Skyworth OEM/ODM linkage: TESLA Panel Version 7694-55G7A0-TB01; Skyworth parts table lists near-identical 7694-55G7A0-TB00 supplied by SKYWORTH-RGB. Core/Board 9K53G/55G7A and SKY_ PQ/AQ naming also align. Exact TB00/TB01 BOM equivalence unconfirmed.",
     "panel_memc_evidence": "Panelook lists embedded MEMC circuit on specific LG LC550EQC-SMA4 and BOE HV550QUB-F70 Rev2.0 open-cell variants for 120Hz from 60Hz input. Related end-product SKYWORTH 9K54B-55G7A/MT9602_G7A spec explicitly says MEMC No. Therefore panel-cell specification alone is not proof of active MEMC in TESLA.",
-    "panel_model_correction": "HV550QUB-F70 is listed by Panelook as BOE, ADS, not HKC. Exact open-cell in TESLA still requires its cell label/BOM."
+    "panel_model_correction": "HV550QUB-F70 is a BOE Technology Group ADS cell (not HKC), according to Panelook and BOE Rev.P2 datasheet; exact installed TESLA cell still requires label/BOM."
   },
   "feature": "MEMC",
   "requested_scope": "global_display_pipeline",
@@ -114,5 +114,13 @@
     "applies_to_metz_55muc7000z_confirmed": false,
     "backend_confirmed_on_tesla": false,
     "validation_required": "Inspect actual TESLA settings menu and test independently on TV tuner, YouTube and HDMI"
+  },
+  "oem_platform_evidence": {
+    "metz_acquisition_by_skyworth_2015": true,
+    "metz_muc7_skyworth_g3a_common_quickstart": "(01)G3A-9K5_G MUC7 Quick Start Guide, created 2020-12-17",
+    "metz_55muc7000z_mainboard_part": "5800-A9K53G-0P20 (parts catalogue)",
+    "skyworth_55g3a_mainboard_part": "5800-A9K53G-0P20 VER00.08",
+    "tesla_physical_mainboard_sticker_confirmed": false,
+    "same_firmware_or_interchangeability_confirmed": false
   }
 }

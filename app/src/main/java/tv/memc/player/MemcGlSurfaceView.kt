@@ -165,8 +165,10 @@ private class MemcRenderer(
                     hasFrame = true
                     hasPair = false
                 } else {
-                    val delta = timestamp - lastTimestampNs
-                    val validInterval = delta in MIN_FRAME_INTERVAL_NS..MAX_FRAME_INTERVAL_NS
+                    val hasCodecTimestamps = timestamp > 0L && lastTimestampNs > 0L
+                    val delta = if (hasCodecTimestamps) timestamp - lastTimestampNs else frameIntervalNs
+                    val validInterval = !hasCodecTimestamps ||
+                        delta in MIN_FRAME_INTERVAL_NS..MAX_FRAME_INTERVAL_NS
                     val discontinuity = !validInterval ||
                         delta > max(frameIntervalNs * 18 / 10, MAX_CONTIGUOUS_GAP_NS)
                     previousIndex = currentIndex
@@ -460,8 +462,8 @@ private class MemcRenderer(
                 // Full integer search over a small local window. The cost is averaged
                 // over four spatially separated samples so one noisy pixel cannot
                 // dominate an entire motion block.
-                for (int dy = -4; dy <= 4; ++dy) {
-                    for (int dx = -4; dx <= 4; ++dx) {
+                for (int dy = -16; dy <= 16; dy += 4) {
+                    for (int dx = -16; dx <= 16; dx += 4) {
                         vec2 candidateOffset = vec2(float(dx), float(dy));
                         if (origin.x + sampleOffsets[0].x + candidateOffset.x < 0.0 ||
                             origin.y + sampleOffsets[0].y + candidateOffset.y < 0.0 ||
@@ -479,6 +481,30 @@ private class MemcRenderer(
                         if (cost < bestCost) {
                             bestCost = cost;
                             bestMotion = vec2(float(dx), float(dy));
+                        }
+                    }
+                }
+
+                // Refine the coarse match to single-pixel precision.
+                vec2 coarseMotion = bestMotion;
+                for (int dy = -2; dy <= 2; ++dy) {
+                    for (int dx = -2; dx <= 2; ++dx) {
+                        vec2 candidateOffset = coarseMotion + vec2(float(dx), float(dy));
+                        if (origin.x + sampleOffsets[0].x + candidateOffset.x < 0.0 ||
+                            origin.y + sampleOffsets[0].y + candidateOffset.y < 0.0 ||
+                            origin.x + sampleOffsets[3].x + candidateOffset.x >= uFrameSize.x ||
+                            origin.y + sampleOffsets[3].y + candidateOffset.y >= uFrameSize.y) continue;
+                        float cost = 0.0;
+                        for (int i = 0; i < 4; ++i) {
+                            vec2 p0 = (origin + sampleOffsets[i]) / uFrameSize;
+                            vec2 p1 = (origin + sampleOffsets[i] + candidateOffset) / uFrameSize;
+                            float a = luma(texture(uPrevious, p0).rgb);
+                            float b = luma(texture(uCurrent, p1).rgb);
+                            cost += abs(a - b) * 0.25;
+                        }
+                        if (cost < bestCost) {
+                            bestCost = cost;
+                            bestMotion = candidateOffset;
                         }
                     }
                 }
@@ -524,7 +550,7 @@ private class MemcRenderer(
 
                 float confidence = photometric * consistency * evidence;
                 if (max(bestCost, reverseCost) > 0.20) confidence = 0.0;
-                outColor = vec4((bestMotion + vec2(4.0)) / 8.0, confidence, consistency);
+                outColor = vec4((bestMotion + vec2(16.0)) / 32.0, confidence, consistency);
             }
         """
 
@@ -553,7 +579,7 @@ private class MemcRenderer(
                 ivec2 cell = ivec2(floor(vTexCoord * uFrameSize / uBlockSize));
                 cell = clamp(cell, ivec2(0), ivec2(uMotionSize) - ivec2(1));
                 vec4 motionData = texelFetch(uMotion, cell, 0);
-                vec2 motion = motionData.rg * 8.0 - 4.0;
+                vec2 motion = motionData.rg * 32.0 - 16.0;
                 vec2 displacement = motion / uFrameSize;
 
                 vec4 motionWarp = mix(

@@ -9,25 +9,17 @@
  * scene-cut detector, HDR/P010 path, GPU acceleration, fences or real-time
  * guarantees. Do not wire into SurfaceFlinger/HDMI on MT9602 without profiling.
  */
+#include "memc_cpu_reference.h"
+
 #include <algorithm>
+#include <cstddef>
+#include <limits>
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
 #include <vector>
 
 namespace tesla_memc {
-
-struct Nv12View {
-    const uint8_t* y;
-    const uint8_t* uv;
-    int width, height;
-    int y_stride, uv_stride;
-};
-
-struct Nv12Buffer {
-    std::vector<uint8_t> y, uv;
-    int width, height, y_stride, uv_stride;
-};
 
 struct Motion { int dx, dy; };
 
@@ -68,6 +60,9 @@ bool interpolate_midpoint_nv12(const Nv12View& first,
         first.width != second.width || first.height != second.height ||
         first.width <= 0 || first.height <= 0 ||
         (first.width & 1) || (first.height & 1) ||
+        first.y_stride < first.width || second.y_stride < second.width ||
+        first.uv_stride < first.width || second.uv_stride < second.width ||
+        size_t(first.width) > std::numeric_limits<size_t>::max()/size_t(first.height) ||
         block_size < 4 || block_size > 32 ||
         search_radius < 0 || search_radius > 32) return false;
 

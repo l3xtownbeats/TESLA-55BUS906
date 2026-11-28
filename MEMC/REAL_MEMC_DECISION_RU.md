@@ -94,3 +94,13 @@ ViMu AFR подстраивает частоту дисплея под част�
 - Общее сервисное руководство MT9602: UART/PQ COM в разделе Factory Menu; не описывает MEMC API: https://www.scribd.com/document/620624153/MT9602-US-Service-Manual-V1-0-2020-3-27-1
 - Android TV Media Quality framework: https://developer.android.com/training/tv/mqf
 - ViMu AFR: https://ru.vimu.tv/ru/documentation/
+
+
+## Новая OEM-зацепка: MEMC UI в Metz Android TV
+
+Официальное руководство Metz Android TV U1899_40139_05 содержит раздел 8.2.5 Motion Compensation (MEMC) и путь:
+`MENU → More → Settings → TV Settings → Advanced Video → MEMC`.
+
+Источник: https://metzblue.com/fileadmin/Support/Download/User_Manual/U1899_40139_05_Android_GB.pdf
+
+Это подтверждает, что Metz использовал настоящее MEMC-управление в некоторых версиях своего Android TV ПО. Но оно не доказывает наличие этого пункта в Metz 55MUC7000Z/55MUC7111Z или TESLA 55S906BUS. Нужно проверить фактическое меню на Tesla; подробная инструкция в [METZ_MEMC_BACKEND_RU.md](METZ_MEMC_BACKEND_RU.md).

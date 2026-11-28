@@ -1,0 +1,112 @@
+{
+  "schema_version": 1,
+  "device": "TESLA 55S906BUS",
+  "feature": "MEMC",
+  "scope": "global_display_pipeline",
+  "implementation_status": "pending_hardware_and_oem_backend_verification",
+  "effective_now": false,
+  "backend": {
+    "type": "unknown",
+    "hardware_memc_confirmed": false,
+    "oem_control_interface_confirmed": false,
+    "do_not_fake_enabled_state": true
+  },
+  "ui": {
+    "memc": {
+      "options": [
+        "Выкл.",
+        "Авто",
+        "Вкл."
+      ],
+      "default": "Выкл."
+    },
+    "motion_smoothing": {
+      "options": [
+        "Низкая",
+        "Средняя",
+        "Высокая"
+      ],
+      "default": "Средняя"
+    },
+    "pan_compensation": {
+      "options": [
+        "Выкл.",
+        "Вкл."
+      ],
+      "default": "Выкл."
+    },
+    "camera_rotation_compensation": {
+      "options": [
+        "Выкл.",
+        "Вкл."
+      ],
+      "default": "Выкл."
+    },
+    "judder_reduction": {
+      "options": [
+        "Выкл.",
+        "Авто",
+        "Максимум"
+      ],
+      "default": "Авто"
+    },
+    "artifact_protection": {
+      "options": [
+        "Вкл."
+      ],
+      "default": "Вкл."
+    },
+    "load_control": {
+      "options": [
+        "Автоматический"
+      ],
+      "default": "Автоматический"
+    }
+  },
+  "profiles": {
+    "lampa_vimu": {
+      "label": "LAMPA + ViMu Player",
+      "memc": "Авто",
+      "motion_smoothing": "Средняя",
+      "pan_compensation": "Вкл.",
+      "camera_rotation_compensation": "Вкл.",
+      "judder_reduction": "Авто",
+      "artifact_protection": "Вкл.",
+      "load_control": "Автоматический"
+    },
+    "lampa_torrserve_vimu": {
+      "label": "LAMPA + TorrServe + ViMu Player",
+      "memc": "Авто",
+      "motion_smoothing": "Средняя",
+      "pan_compensation": "Вкл.",
+      "camera_rotation_compensation": "Вкл.",
+      "judder_reduction": "Авто",
+      "artifact_protection": "Вкл.",
+      "load_control": "Автоматический"
+    },
+    "youtube": {
+      "label": "YouTube",
+      "memc": "Авто",
+      "motion_smoothing": "Средняя",
+      "pan_compensation": "Вкл.",
+      "camera_rotation_compensation": "Вкл.",
+      "judder_reduction": "Авто",
+      "artifact_protection": "Вкл.",
+      "load_control": "Автоматический"
+    },
+    "xbox_hdmi": {
+      "label": "Xbox через HDMI",
+      "memc": "Выкл.",
+      "motion_smoothing": "Низкая",
+      "pan_compensation": "Выкл.",
+      "camera_rotation_compensation": "Выкл.",
+      "judder_reduction": "Выкл.",
+      "artifact_protection": "Вкл.",
+      "load_control": "Автоматический",
+      "low_latency_priority": true,
+      "note": "Интерполяция кадров может увеличить задержку управления; включать только как ручной эксперимент при подтверждённой поддержке."
+    }
+  },
+  "fallback_policy": "If no verified hardware MEMC backend is found, leave the TV picture pipeline untouched. Never emulate a global MEMC toggle with a placebo setting or a persistent CPU/GPU interpolation process.",
+  "ram_cleaner_impact": "none"
+}

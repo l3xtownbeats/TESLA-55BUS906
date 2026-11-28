@@ -425,3 +425,110 @@ Tesla PDF версии ENG и ENG-1 расходятся по Dolby Vision. По
 **Теперь все 32 JPG прочитаны и занесены в журнал по содержанию каждого снимка.** Наиболее ценные новые данные для будущей настройки RAM Cleaner: 32-битная Android-среда `armeabi-v7a`, системный пул RAM 1684 МБ, Cortex-A53 / Mali-G52, OpenGL ES 3.2, Vulkan 1.1.117 и фактический реестр OMX кодеков, включая AV1 / HEVC / VP9.
 
 Журнал описывает то, что действительно видно на снимках. Непроверенные физические маркировки микросхем, реальная ускоренность каждого OMX компонента, полные пределы профилей видеокодеков, схема разделов eMMC, нативный режим панели и Dolby Vision на этом экземпляре не объявляются установленными без дополнительной проверки.
+
+
+## 15. Дополнение: сводный отчёт AIDA64, предоставленный владельцем
+
+Этот раздел сохраняет расширенную текстовую сводку AIDA64, переданную владельцем после первичного фоторазбора. Она служит дополнительной записью измерений и интерпретаций. Там, где формулировка отчёта сильнее, чем это позволяют доказать исходные экраны, ниже сохранена оговорка.
+
+### 15.1. Краткая конфигурация
+
+| Подсистема | Сводное значение |
+|---|---|
+| Устройство | Tesla S906 / Skyworth, Android TV |
+| Плата / платформа | SW4 / SW4H; Platform `m7332` |
+| ОС | Android 10 (Quince Tart), API 29 |
+| Ядро | Linux 4.19.79+, `armv8l` |
+| CPU | 4 × Cortex-A53 r0p4, 1150–1550 МГц |
+| Режим userspace | 32-bit; `armeabi-v7a` / `armeabi` |
+| RAM | Паспортные 2 ГБ; AIDA64 total 1684 МБ; available в снимке 793 МБ |
+| Internal storage | AIDA64 11,39 ГБ total, около 9,8 ГБ свободно |
+| GPU | ARM Mali-G52 |
+| Графические API | OpenGL ES 3.2; Vulkan 1.1.117 |
+| Display mode AIDA64 | 1920 × 1080, 60 Гц |
+| Wi-Fi | 5 ГГц, 5785 МГц, negotiated link rate 300 Мбит/с, RSSI −59 дБм |
+| Root | Не обнаружен AIDA64 на момент снимка |
+
+### 15.2. Android hardware/software features
+
+В сводке AIDA64 указано 44 feature flags: 21 аппаратная, 20 программных и 3 прочих. Среди обнаруженных перечислены:
+- аппаратные: `android.hardware.audio.output`, Bluetooth / Bluetooth LE, Ethernet, gamepad, HDMI-CEC, location, microphone, USB host, Wi-Fi, Wi-Fi Direct, wake lock и другие;
+- программные: app widgets, audio devices, backup, connection service, device admin, file-based encryption, home screen, input methods, Leanback, live wallpaper, picture-in-picture, print, voice recognizers, WebView и другие;
+- прочие: verified boot и дополнительные flags.
+
+Наличие feature flag означает, что прошивка объявляет эту возможность. Оно не гарантирует, что периферия физически подключена: например, `camera.any` / `camera.external` не означают наличие встроенной или подключённой камеры. Строка «USB devices not found» в AIDA64 относится к устройствам, найденным во время сканирования, а не к отсутствию USB host или USB-портов.
+
+Сводка также указывает отсутствующие flags для Consumer IR, USB accessory, Live TV, MIDI и SIP. Не следует отключать службы ТВ-тюнера, ИК-пульта или ввода только на основании краткой сводки flags: сначала сопоставлять с реальными функциями конкретной прошивки.
+
+**Netflix / NRDP:** в системных признаках упоминается `nrdp.modelgroup`. Это может быть следом интеграции Netflix/Netflix Runtime Device Platform, но само по себе не является доказательством сертификации Netflix, Widevine L1, HDR Netflix или успешного запуска конкретной версии приложения. Для проверки нужны Play Protect/DRM данные и статус приложения на телевизоре.
+
+### 15.3. Дополнительные сведения CPU
+
+В сводке отмечены инструкции NEON/ASIMD, AES, SHA1, SHA2 и CRC32. Процессор реализует ARMv8-A, но фактический Android userspace — 32-битный. Для RAM Cleaner с JNI нативный ABI должен включать `armeabi-v7a`; не выпускать сборку только с `arm64-v8a`.
+
+### 15.4. OpenGL ES
+
+Сводка владельца указывает 98 OpenGL ES extensions. В фоторазборе страниц расширений были видны, среди прочих:
+- `GL_OES_EGL_image_external`, `GL_OES_EGL_image_external_essl3`;
+- ASTC LDR/HDR, ETC1/ETC2;
+- texture storage, texture buffer, texture view, cube-map arrays;
+- geometry shader, tessellation shader, GPU shader5;
+- YUV target, sRGB, multisampled render-to-texture;
+- multiview и Android extension pack.
+
+Полный перечень из 98 extensions следует хранить отдельным TXT/экспортом AIDA64, если он будет предоставлен; текущий журнал перечисляет группы и примеры, не утверждая, что каждый extension влияет на воспроизведение видео. OpenGL extensions не заменяют список MediaCodec декодеров.
+
+### 15.5. Сеть
+
+Состояние Wi-Fi в AIDA64 на момент снимка: разрешён и подключён, 5 ГГц / 5785 МГц / channel 117, 300 Мбит/с negotiated link rate, RSSI −59 дБм, Wi-Fi Direct поддерживается, Wi-Fi Aware не поддерживается. Скрытые SSID/BSSID и адреса сети в публичный журнал намеренно не копируются: они не нужны для настройки RAM Cleaner и могут раскрывать детали локальной сети. Результат не является тестом реальной пропускной способности TorrServe/SMB/NFS.
+
+### 15.6. Battery provider / temperature
+
+Сводка указывает, что устройство питается от сети и не имеет пользовательской батареи. AIDA64 при этом отображает фиктивные поля Li-ion, 100%, charging, 45,000 V, 80 мА·ч и 1,60 мА. Температура 42,4 °C появляется в том же Battery разделе.
+
+**Статус температуры: не подтверждена как температура SoC или платы.** Возможно, прошивка отдаёт значение некоторого термодатчика в Battery provider, но без независимой сверки через thermal zones / `dumpsys thermalservice` / sysfs нельзя записывать 42,4 °C как достоверный нагрев платы. Не использовать это значение для температурных порогов RAM Cleaner.
+
+### 15.7. Android и runtime
+
+Дополнительная сводка подтверждает:
+- Android 10 / API 29, Security Patch 2022-04-05;
+- Build `QTG3.200617.002`, incremental `20220523`, codename `REL`, build type `user`, tags `release-keys`;
+- fingerprint `Tesla/SW4H_Tesla/SW4H:10/QTG3.200617.002/20220523:user/release-keys`;
+- ART 2.1.0, Android Runtime 0.9, VM heap size 192 МБ;
+- kernel `armv8l`, 4.19.79+;
+- Google Play Services 21.42.18; Huawei Mobile Services отсутствует;
+- OpenSSL 1.1.0 (compatible; BoringSSL), ZLib 1.2.11, ICU 63.2, CLDR 34.0, Unicode 11.0;
+- locale Russian (Russia), timezone Екатеринбург UTC+05:00, uptime снимка 08:29:54.
+
+Уникальный Android ID и частные адреса сети опущены в публичной версии. Поле bootloader `123456789` считаем неинформативным / вероятной заглушкой, а не достоверной версией загрузчика.
+
+### 15.8. Сводка OMX / MediaCodec и уровень подтверждения
+
+В дополнительном отчёте vendor OMX компоненты `OMX.MS.*` классифицированы как аппаратные, а `OMX.google.*` — как программные. Журнал сохраняет оба факта: vendor-компоненты зарегистрированы; Google software components зарегистрированы. Однако **namespace производителя не является окончательным доказательством hardware acceleration**. Для окончательной классификации каждого кодека нужен запрос к `MediaCodecList` на самом устройстве и проверка `MediaCodecInfo.isHardwareAccelerated()` / `isSoftwareOnly()` (доступность зависит от API/OEM), затем тест реального выбора декодера плеером.
+
+В сводке названы:
+- vendor audio: AC-3, AAC/HE-AAC, MP3, Vorbis и др.;
+- vendor video: AV1, H.263, HEVC, MPEG-2, MPEG-4, VC-1, VP8, VP9;
+- Google audio/video software decoders и encoder components.
+
+Особая запись `OMX.MS.AV1.Decoder` зарегистрирована с MIME `video/av01`; одна строка сводки дополнительно указывает `video/avc`, что является неоднозначностью/возможной ошибкой экспорта. Для AV1 использовать корректный MIME `video/av01` только после runtime-проверки capabilities и реального запуска файла. Вывод «аппаратный AV1» является вероятным по vendor namespace и характеристикам MT9602, но должен быть подтверждён флагом ускорения или тестом.
+
+Список первых строк экрана кодеков частично обрезан. Поэтому количества 8 аудио vendor, 12 видео vendor, 16 software audio, 6 software video и 8 encoder записываются как счётчики в пользовательской сводке, а не как гарантированно полный реестр Android.
+
+### 15.9. Vulkan — уточнение противоречий
+
+AIDA64 снимки подтверждают Vulkan API 1.1.117, driver 21.0.0, Mali-G52 integrated GPU, device ID `000013B5-74021000`, memory report 1 724 548 КБ и указанные лимиты изображений/compute/resources.
+
+В переданной сводке несколько отдельных Boolean features перечислены как поддерживаемые (в том числе dualSrcBlend, logicOp, pipelineStatisticsQuery), тогда как визуально прочитанные исходные страницы AIDA64 в предыдущем разборе показывают для некоторых из этих флагов противоположные значения. До повторной проверки конкретной строки на полном исходном экране эти спорные Boolean features не используются в выводах и не должны переноситься в программную конфигурацию.
+
+Счётчики 63 features (25 true / 38 false), 42 device extensions и 10 instance extensions сохранены как данные переданной сводки. Детальные Vulkan capabilities не являются прямыми оптимизационными переключателями RAM Cleaner: приложение очистки памяти не должно вмешиваться в графические API или GPU driver state.
+
+### 15.10. Практическое значение для RAM Cleaner
+
+- Устройство имеет Android 10 / API 29 и 32-bit userspace, поэтому проверять JNI ABI `armeabi-v7a`.
+- Ориентироваться на 1684 МБ наблюдаемого Android memory pool, а не на маркетинговые 2 ГБ как объём, целиком доступный приложениям.
+- Не считать 793 МБ из AIDA64 универсальной нормой свободной RAM: это моментальный снимок, меняющийся при запуске приложений, сервисов и декодера.
+- Не ставить «AV1 поддерживается» равным «любой AV1 файл воспроизводится в hardware»: проверять codec capabilities/profile/level, битность, разрешение и реальный выбранный codec.
+- Не использовать Battery provider temperature 42,4 °C как надёжный датчик температуры.
+- Не использовать Bluetooth/сеть/Vulkan/OpenGL feature flags для завершения system processes.
+- В рабочем режиме приоритет — непрерывное декодирование текущего фильма, звук и сеть; освободить память вторично, не ценой остановки плеера или аппаратного конвейера.

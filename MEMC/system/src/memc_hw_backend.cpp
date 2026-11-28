@@ -27,22 +27,40 @@ static const tesla_memc_hw_provider* provider() {
     return p;
 }
 
-extern "C" tesla_memc_hw_status tesla_memc_hw_probe(tesla_memc_hw_caps* caps) {
-    if (caps == nullptr || caps->struct_size < sizeof(tesla_memc_hw_caps))
-        return TESLA_MEMC_HW_INVALID_ARGUMENT;
-    const tesla_memc_hw_provider* p = provider();
+static tesla_memc_hw_status probe_verified(
+    const tesla_memc_hw_provider* p,
+    tesla_memc_hw_caps* caps) {
     if (p == nullptr) return TESLA_MEMC_HW_UNAVAILABLE;
+
     tesla_memc_hw_caps tmp = {};
     tmp.struct_size = sizeof(tmp);
     const tesla_memc_hw_status status = p->probe(&tmp);
     if (status != TESLA_MEMC_HW_OK) return status;
-    if ((tmp.capability_flags & TESLA_MEMC_CAP_HARDWARE_ME_MC) == 0u)
+
+    const uint32_t required =
+        TESLA_MEMC_CAP_GLOBAL_VIDEO_PIPELINE |
+        TESLA_MEMC_CAP_HARDWARE_ME_MC |
+        TESLA_MEMC_CAP_LOW_CPU_GPU_LOAD;
+
+    if ((tmp.capability_flags & required) != required)
+        return TESLA_MEMC_HW_UNSUPPORTED;
+    if (tmp.abi_version != TESLA_MEMC_HW_ABI_VERSION ||
+        tmp.struct_size < sizeof(tesla_memc_hw_caps))
         return TESLA_MEMC_HW_UNSUPPORTED;
     if (tmp.strength_min != TESLA_MEMC_STRENGTH_MIN ||
         tmp.strength_max != TESLA_MEMC_STRENGTH_MAX)
         return TESLA_MEMC_HW_UNSUPPORTED;
-    *caps = tmp;
+    if (tmp.native_output_refresh_hz != 60u)
+        return TESLA_MEMC_HW_UNSUPPORTED;
+
+    if (caps != nullptr) *caps = tmp;
     return TESLA_MEMC_HW_OK;
+}
+
+extern "C" tesla_memc_hw_status tesla_memc_hw_probe(tesla_memc_hw_caps* caps) {
+    if (caps == nullptr || caps->struct_size < sizeof(tesla_memc_hw_caps))
+        return TESLA_MEMC_HW_INVALID_ARGUMENT;
+    return probe_verified(provider(), caps);
 }
 
 extern "C" tesla_memc_hw_status tesla_memc_hw_get_state(tesla_memc_hw_state* state) {
@@ -64,25 +82,19 @@ extern "C" tesla_memc_hw_status tesla_memc_hw_set_strength(uint32_t strength) {
     if (strength > TESLA_MEMC_STRENGTH_MAX)
         return TESLA_MEMC_HW_INVALID_ARGUMENT;
     const tesla_memc_hw_provider* p = provider();
-    if (p == nullptr) return TESLA_MEMC_HW_UNAVAILABLE;
     tesla_memc_hw_caps caps = {};
     caps.struct_size = sizeof(caps);
-    const tesla_memc_hw_status status = p->probe(&caps);
+    const tesla_memc_hw_status status = probe_verified(p, &caps);
     if (status != TESLA_MEMC_HW_OK) return status;
-    if ((caps.capability_flags & TESLA_MEMC_CAP_HARDWARE_ME_MC) == 0u)
-        return TESLA_MEMC_HW_UNSUPPORTED;
     return p->set_strength(strength);
 }
 
 extern "C" tesla_memc_hw_status tesla_memc_hw_set_enabled(uint32_t enabled) {
     if (enabled > 1u) return TESLA_MEMC_HW_INVALID_ARGUMENT;
     const tesla_memc_hw_provider* p = provider();
-    if (p == nullptr) return TESLA_MEMC_HW_UNAVAILABLE;
     tesla_memc_hw_caps caps = {};
     caps.struct_size = sizeof(caps);
-    const tesla_memc_hw_status status = p->probe(&caps);
+    const tesla_memc_hw_status status = probe_verified(p, &caps);
     if (status != TESLA_MEMC_HW_OK) return status;
-    if ((caps.capability_flags & TESLA_MEMC_CAP_HARDWARE_ME_MC) == 0u)
-        return TESLA_MEMC_HW_UNSUPPORTED;
     return p->set_enabled(enabled);
 }

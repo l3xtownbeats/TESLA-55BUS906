@@ -139,8 +139,22 @@ public final class TeslaMJCReadOnlyProbe {
         String n = name.toLowerCase();
         return n.contains("frc") || n.contains("mjc") || n.contains("memc")
                 || n.contains("motion") || n.contains("picture") || n.contains("pq")
-                || n.contains("tcon") || n.contains("freerun")
-                || n.contains("getconfig");
+                || n.contains("tcon") || n.contains("freerun") || n.contains("effect")
+                || n.contains("flag") || n.contains("support") || n.contains("bypass")
+                || n.contains("getconfig") || n.contains("setconfig");
+    }
+
+    private static String signature(Method method) {
+        StringBuilder sig = new StringBuilder();
+        sig.append(method.getName()).append(" -> ")
+           .append(method.getReturnType().getName()).append("(");
+        Class<?>[] params = method.getParameterTypes();
+        for (int i = 0; i < params.length; i++) {
+            if (i > 0) sig.append(", ");
+            sig.append(params[i].getName());
+        }
+        sig.append(")");
+        return sig.toString();
     }
 
     private static void inspectClass(ClassLoader loader, String name) {
@@ -150,16 +164,20 @@ public final class TeslaMJCReadOnlyProbe {
 
             for (Method method : type.getDeclaredMethods()) {
                 if (interesting(method.getName())) {
-                    StringBuilder sig = new StringBuilder();
-                    sig.append("METHOD ").append(method.getName()).append(" -> ")
-                       .append(method.getReturnType().getName()).append("(");
-                    Class<?>[] params = method.getParameterTypes();
-                    for (int i = 0; i < params.length; i++) {
-                        if (i > 0) sig.append(", ");
-                        sig.append(params[i].getName());
-                    }
-                    sig.append(")");
-                    line(sig.toString());
+                    line("METHOD " + signature(method));
+                }
+            }
+
+            for (Field field : type.getDeclaredFields()) {
+                if (interesting(field.getName())) {
+                    line("FIELD " + field.getName() + " : " + field.getType().getName());
+                }
+            }
+
+            if (type.isEnum()) {
+                Object[] values = type.getEnumConstants();
+                if (values != null) {
+                    for (Object value : values) line("ENUM_VALUE " + value.toString());
                 }
             }
 
@@ -167,7 +185,15 @@ public final class TeslaMJCReadOnlyProbe {
                 if (interesting(nested.getSimpleName())) {
                     line("NESTED_CLASS " + nested.getName());
                     for (Field field : nested.getDeclaredFields()) {
-                        line("FIELD " + field.getName() + " : " + field.getType().getName());
+                        if (interesting(field.getName())) {
+                            line("FIELD " + field.getName() + " : " + field.getType().getName());
+                        }
+                    }
+                    if (nested.isEnum()) {
+                        Object[] values = nested.getEnumConstants();
+                        if (values != null) {
+                            for (Object value : values) line("ENUM_VALUE " + value.toString());
+                        }
                     }
                 }
             }
@@ -193,7 +219,17 @@ public final class TeslaMJCReadOnlyProbe {
 
             // Metadata only: no getInstance(), HIDL transactions or setters.
             inspectClass(loader, "com.mediatek.twoworlds.factory.MtkTvFApiDisplay");
+            inspectClass(loader, "com.mediatek.twoworlds.factory.clientwrapper.MtkTvFApiDisplayWrapper");
             inspectClass(loader, "com.mediatek.twoworlds.factory.common.MtkTvFApiDisplayTypes");
+            inspectClass(loader, "com.mediatek.twoworlds.factory.common.MtkTvFApiDisplayTypes$EnumMemcLevel");
+            inspectClass(loader, "com.mediatek.twoworlds.factory.model.MtkTvFApiDispExtFrcDeviceInfo");
+            inspectClass(loader, "com.android.tv.settings.partnercustomizer.picture.MJCActivity");
+            inspectClass(loader, "com.android.tv.settings.partnercustomizer.picture.MJCFragment");
+            inspectClass(loader, "com.android.tv.settings.partnercustomizer.picture.MJCActivity$SettingsFragment");
+            inspectClass(loader, "com.android.tv.settings.partnercustomizer.picture.MenuMjcDemoDialog");
+            inspectClass(loader, "TLOceanus.Tv.Service.PictureManager.PictureManager");
+            inspectClass(loader, "TLOceanus.Tv.Service.PictureManager.PictureManagerDefinitions.EN_MEMC_EFFECT_MODE");
+            inspectClass(loader, "TLOceanus.Tv.Service.PictureManager.PictureManagerDefinitions.EN_MEMC_DEMO_PARTITION");
             inspectClass(loader, "com.mediatek.twoworlds.tv.TVNative");
 
             Class<?> tvNative = loader.loadClass("com.mediatek.twoworlds.tv.TVNative");
@@ -208,6 +244,10 @@ public final class TeslaMJCReadOnlyProbe {
             line("TVNative class found. Calling getters only.");
             String[] keys = {
                 "g_video__vid_mjc_effect",
+                "g_video__vid_mjc_func",
+                "g_video__vid_mjc_mode",
+                "g_video__vid_mjc_status",
+                "g_video__vid_mjc_demo",
                 "g_video__vid_dejudder",
                 "g_video__picture_mode"
             };
@@ -217,7 +257,7 @@ public final class TeslaMJCReadOnlyProbe {
                     Object value = getter.invoke(null, -1, key);
                     String min = "N/A";
                     String max = "N/A";
-                    if ("g_video__vid_mjc_effect".equals(key)
+                    if (key.startsWith("g_video__vid_mjc_")
                             || "g_video__vid_dejudder".equals(key)) {
                         try { min = String.valueOf(minMax.invoke(null, 0, key)); }
                         catch (Throwable t) { min = "ERROR:" + t.getClass().getSimpleName(); }

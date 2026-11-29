@@ -161,3 +161,17 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\MEMC\collect_mjc_native_ba
 Но решающее пока неизвестно: что именно возвращают `hasMemc`, `getIsFrcEnable`, `getFrcflag_native`, `getFrcConnectStatus`; какое `u32ExtFrcModel` реально указывает эта плата; и как `setMemcEffect` доходит до M7332 hardware backend. Пока не получены их signatures/runtime values и call chain, изменение MJC effect или factory picture params было бы гаданием.
 
 **Следующая цель — получить exact reflection metadata и read-only native getter results с установленной Tesla firmware.** После этого можно определить, скрывает ли UI функцию feature flag, отсутствующий внешний FRC, неподдерживаемый board profile или неподключённый backend.
+## 11. Дополнительные MJC identifiers и support-type gate в TvSettingsPlus
+
+Повторный полный разбор уникальных строк `TvSettingsPlus` выявил ещё:
+- `isSupportMJC` — отдельный support-check identifier в штатном MJC settings binary;
+- `m_u32SupportExtFrcType` внутри строки `DispoutConfig`;
+- `$DispoutConfig:m_u32SupportExtFrcType`;
+- `E_MTK_FAPI_KEY_TYPE_SYS_BOARD_EXT_FRC_TYPE`;
+- `APP_CFG_CUST_CMD_VID_MJC_DEMO_MMD`, `APP_CFG_CUST_CMD_VID_MJC_EFFECT_MMD`, `APP_CFG_CUST_CMD_VID_MJC_MODE_MMD`;
+- `mjc_left`, `mjc_mid`, `mjc_right` и drawable assets `partner_mjc_all.png`, `partner_mjc_demo.png`, `partner_mjc_on_off.png`;
+- `MODE_BYPASS`, `UNDEFINE_MJC`.
+
+Это дополнительно подтверждает, что Settings UI различает `MJC supported` и несколько vendor/display-specific режимов; отдельный `SupportExtFrcType` может быть частью hardware profile selection. Пока неизвестно, проверяет ли `isSupportMJC` сам M7332 hardware, внешний FRC model, panel profile, project config или лицензии. Имена custom command keys с суффиксом `_MMD` зафиксированы, но нельзя трактовать суффикс как конкретную подсистему без call path/enum declaration.
+
+Новый collector дополнительно отражает `MtkTvFApiDisplayTypes$DispoutConfig`, чтобы снять точный набор полей `m_u32SupportExtFrcType` и возможных связанных параметров с установленного class metadata.

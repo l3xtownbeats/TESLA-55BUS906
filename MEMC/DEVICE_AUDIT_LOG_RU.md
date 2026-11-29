@@ -898,3 +898,12 @@ void MHal_FRC_R2_Enable(U32 u32Addr)
 ## 39. Расширенный read-only runtime getter probe
 
 Collector `-EnableNativeGetter` now includes exact whitelist of no-argument getters for `IMtkTvFApiDisplay` / wrapper, `Oceanus PictureManager`, MJC support fragment and `TVNative`: `getFrcConnectStatus`, `getFrcDeviceInfo`, `getFRCVersion`, `getFrcflag`, `getFrcflag_native`, `getIsFrcEnable`, `getMEMC`, `hasMemc`, `isSupportMJC`, `getMemcEffectMode`, `getMemcDemoPartition`, `getCurrentMemcEffect`, `getCurrentMemcDemoPartitionMode`. It tries a static zero-argument `getInstance()` only; skips getters requiring arguments/callbacks or instance availability. Returned DTO primitive/enum/string fields are reported, so `u32ExtFrcModel` may become visible. It also reflects `MtkTvFApiDisplayTypes$DispoutConfig` fields. No `set*`, HIDL setter, Utopia write or bypass call is made. Local Java helper compilation and JAR packaging succeeded; on-device runtime still pending.
+## 40. Сопоставление Factory Menu пункта `MEMC LD run led` с родственным Skyworth (2026-11-29)
+
+Найдено публичное обсуждение Skyworth G2A на 4PDA. Пользователь описывает ровно такую же строку Factory Menu: `MEMC LD run led`. В его случае переключение `Off → On` не добавляло плавности и не открывало новые пункты MEMC в обычном меню; после отключения питания статус возвращался в `Off`. В том же обсуждении автор упоминает, что официальное MEMC 120Hz, по его прочтению руководства, было доступно лишь для некоторых регионов.
+
+Это важное наблюдение, но аппаратная конфигурация обсуждаемого Skyworth G2A другая: MT5891 и Android 7/8, а не TESLA MT9602/M7332 на Android 10. Поэтому оно не доказывает назначение поля в Tesla. Однако точное совпадение необычного текста меню и отсутствие эффекта в родственной OEM-среде подтверждают, что пункт `MEMC LD run led` нельзя считать доказанным переключателем motion interpolation. Возможны диагностический LED/run status или project/region-gated флаг. Эти толкования остаются гипотезами.
+
+В связи с этим `MEMC LD run led` оставляем неизменным. Не выполняем `settings put`, Factory service setter, NVRAM/EEPROM update, UART/PQ COM, sysfs/ioctl и не пробуем региональный сброс/переключение по аналогии с чужой платформой.
+
+Источник: https://4pda.to/forum/index.php?showtopic=917584&st=1120 (сообщение #1128 от 23.01.2019; Skyworth G2A thread, в шапке указана платформа MT5891 и Android 7/8).

@@ -181,3 +181,10 @@ a_hidl_a_mtktvfapi_disp_set_picture_param_struct(
 **Обнаружен реальный FRC query API внутри зарегистрированного MediaTek Factory Display HIDL.** Это самая конкретная OEM-зацепка в текущем аудите. Она открывает возможность узнать, ожидает ли прошивка внешний FRC-процессор и видит ли она его.
 
 Но пока нет ответа методов на конкретном телевизоре и нет доказательства, что этот FRC — именно MEMC. Поэтому разблокировка ещё не выполнена, но направление следующего этапа стало существенно точнее.
+
+
+## Уточнение после полного аудита репозитория
+
+Новый скрипт `collect_mjc_native_backend_audit.ps1` теперь включает локальное извлечение и строковый анализ `/vendor/lib/vendor.mediatek.tv.mtktvfactory@1.0-imp.so` — это реализация Factory сервиса, которую старый сборщик не включал в список целей. Отдельно сохраняется proxy/HIDL библиотека `...@1.0.so`, чтобы не путать интерфейс и серверную реализацию.
+
+Опциональный режим `-EnableNativeGetter` дополнительно исследует Java API metadata: класс `com.mediatek.twoworlds.factory.MtkTvFApiDisplay`, вложенные типы `MtkTvFApiDisplayTypes` и `TVNative`. Из методов отображаются имена и сигнатуры с упоминанием FRC/MJC/MEMC/PQ/TCON/free-run/config. Ни один FRC-метод и ни один display setter не вызывается. Из `TVNative` вызываются только getConfigValue/getMinMax getters для MJC/dejudder/picture mode. Эта проверка ещё не запущена на TESLA.

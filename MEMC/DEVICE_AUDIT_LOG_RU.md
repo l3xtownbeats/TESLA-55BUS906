@@ -842,3 +842,19 @@ void MHal_FRC_R2_Enable(U32 u32Addr)
 - https://github.com/TCLOpenSource/mt9221/blob/098aa173622fa59a5531b9b01d8f9fc3b0e539f8/drivers/mstar2/hal/m7332/r2/mhal_r2.c
 - https://github.com/TCLOpenSource/mt9221/blob/098aa173622fa59a5531b9b01d8f9fc3b0e539f8/drivers/mstar2/drv/xc/Kconfig
 - Сравнение только для понимания различий SoC (не переносить регистры): `hal/m7642/r2/mhal_r2.c`, `hal/m7622/r2/mhal_r2.c` в той же ветке.
+## 36. Полный разбор дополнительных MEMC/FRC exports в libutopia.so (2026-11-29)
+
+Успешно прочитан полный 3.9-МБ blob `MEMC/001_libutopia.so.matches.txt` через GitHub blob API. В дампе найден новый набор MEMC-aware FRC/PQ symbols:
+- `MDrv_FRC_IsByPass_MEMC` — кандидат на bypass-state getter; сигнатура/return semantics/call sites не восстановлены.
+- `MDrv_FRC_ByPass_Enable` — потенциальная функция изменения bypass; не вызывать. Bypass не равно MEMC enable.
+- `MDrv_FRC_Init`, `MDrv_FRC_IPM_Init`, `MDrv_FRC_OPM_Init`, `MDrv_FRC_SetMemoryAddress`, `MDrv_FRC_UpdateMDE` — инфраструктура FRC/frame buffer/output pipeline.
+- `MDrv_PQ_GetDelayTimeByMemc` / `_U2` — MEMC-aware PQ delay getter.
+- `MDrv_PQ_SetFastPlaybyMemcDbg`, `_u16PQProcfsFastPlayByMemc` — debug/fast-play interface.
+- `MDrv_PNL_Is_SupportFRC` — panel FRC support check, не доказанный MEMC capability flag.
+- `MDrv_PQ_ChangeMemConfigFor3D` — 3D memory config, не MEMC setter.
+
+Найдены строки `MEMC_FIRSTFRAMEOUT`, `MemcPerFrame`, `pFRCInfo->u32FRC_MEMC_MemAddr`, `pFRCInfo->u32FRC_MEMC_Memsize`, `XC_PQ_FRC_MEMC_BYPASS_RW_DIFF_COUNT` и `Memcdelay:MEMC_FIRSTFRAMEOUT`. Они показывают, что библиотека содержит MEMC-specific delay/buffer/bypass bookkeeping. Это существенно усиливает наличие MEMC-aware software path в общей библиотеке, но не доказывает, что ME/MC hardware path поддерживается и включён на Tesla M7332/9K53G.
+
+Ложные совпадения отделены: ACE/DNR motion — шумоподавление, MADi motion — motion-adaptive deinterlacing, HVD slow motion — codec trick-play, VDEC/FRC functions — frame timing/rate control. Ни одно из них нельзя автоматически считать MEMC.
+
+Полный разбор и список следующего статического анализа: [LIBUTOPIA_FULL_SYMBOL_REVIEW_RU.md](LIBUTOPIA_FULL_SYMBOL_REVIEW_RU.md). Анализатор расширен новыми symbol targets: [analyze_utopia_memc.py](analyze_utopia_memc.py).

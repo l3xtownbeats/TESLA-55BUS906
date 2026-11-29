@@ -801,3 +801,44 @@ void MHal_FRC_R2_Enable(U32 u32Addr)
 **Разделение двух объектов:** ключ `tv_picture_advance_video_mjc_effect` — кандидат на обычную настройку MJC/MEMC эффекта. Строка Factory Menu `MEMC LD LED run OFF` остаётся отдельным неидентифицированным пунктом; найденное соответствие не доказывает, что это один и тот же переключатель. Интерфейс `IMtkTvFApiDisplayTest` подтверждён как factory display-test service, но его методы по открытым декларациям пока не восстановлены.
 
 Следующий безопасный шаг — только read-only запросить отдельно в namespaces system/global/secure значения `tv_picture_advance_video_mjc_effect` и `tv_picture_video_mjc_demo_partition`, затем исследовать Java/native wrapper установленной версии без вызова setters. Не менять значения и не вызывать `g_video__vid_mjc_effect` до подтверждения сигнатуры и цепочки TV Settings → TVNative.
+
+## 35. Углублённая проверка FRC-R2 и открытого M7332 BSP (2026-11-29)
+
+Проверен не только HAL-файл M7332, но и общий R2 driver path в публичной ветке `TCLOpenSource/mt9221`, commit `098aa173622fa59a5531b9b01d8f9fc3b0e539f8`.
+
+### 35.1. Два compile-time флага по умолчанию выключены
+
+В `drivers/mstar2/drv/r2/Kconfig`:
+- `MSTAR_R2` — `default n`;
+- вложенный `MSTAR_FRC_R2` — также `default n`.
+
+Это означает, что generic R2 driver не включается конфигурацией по умолчанию этого открытого BSP. Фактический `.config` приватной сборки TESLA не получен, поэтому нельзя утверждать, что этот флаг выключен именно в установленном firmware kernel.
+
+### 35.2. Что делает generic driver, если FRC-R2 включён
+
+В `drivers/mstar2/drv/r2/mdrv_r2.c` есть 1 MiB буфер для firmware `_pFRC_R2_BIN`, структура FRC-R2 info и boot argument `FRC_R2_INFO`. При enable flag драйвер пытается найти раздел `frc`, скопировать его в локальный буфер и при resume вызывает `MHal_FRC_R2_Enable(physical_address)`. Это загрузка/запуск отдельного R2 firmware image, а не Android MJC setting.
+
+### 35.3. Для M7332 последний HAL вызов не включает hardware
+
+В `drivers/mstar2/hal/m7332/r2/mhal_r2.c` функции `MHal_FRC_R2_Enable/Disable` при `CONFIG_MSTAR_FRC_R2` содержат только `MHAL_R2_DEBUG("Chip not support.\n")`. Нет записи в FRC registers, настройки clock или запуска R2 core. Следовательно, даже если generic driver на этой платформе был бы скомпилирован и прочитал boot arg/firmware partition, этот публичный M7332 HAL не даёт ему реального start/stop backend.
+
+Для сравнения, в соседних SoC implementation, например `m7642/r2/mhal_r2.c` и `m7622/r2/mhal_r2.c`, тот же API содержит реальные операции с FRC registers и clock. Эти register sequences относятся к другим SoC и не должны переноситься на M7332.
+
+### 35.4. В открытом дереве нет исходников XC/PQ video implementation
+
+Полный recursive tree публичного BSP содержит каталог `drivers/mstar2/drv/xc/`, но в нём обнаружен только `Kconfig`, без `.c/.h` реализации XC/PQ. В Kconfig есть символ `MSTAR_FRC_SOFTWARE_TOGGLE` (`default n`), но в индексируемой части этого репозитория не найден соответствующий код обработчика. В самой TESLA при этом реально загружен закрытый бинарный `kdrv_xc.ko`, и имеются Utopia/PQ библиотеки. Значит, открытый BSP помогает отсечь R2-вариант, но не раскрывает закрытый XC/MJC путь.
+
+### 35.5. Вывод
+
+- FRC-R2 generic driver в открытом BSP отключён по умолчанию;
+- M7332-specific FRC-R2 HAL — заглушка `Chip not support`;
+- это сильное исключение конкретного R2 route для данной SoC-ветки;
+- оно **не доказывает отсутствие отдельной MJC реализации в закрытых `kdrv_xc` / `kdrv_alg` / Utopia / Factory TV stack**;
+- не включать CONFIG, bootargs `FRC_R2_INFO`, partition `frc` или регистры вручную.
+
+Источники:
+- https://github.com/TCLOpenSource/mt9221/blob/098aa173622fa59a5531b9b01d8f9fc3b0e539f8/drivers/mstar2/drv/r2/Kconfig
+- https://github.com/TCLOpenSource/mt9221/blob/098aa173622fa59a5531b9b01d8f9fc3b0e539f8/drivers/mstar2/drv/r2/mdrv_r2.c
+- https://github.com/TCLOpenSource/mt9221/blob/098aa173622fa59a5531b9b01d8f9fc3b0e539f8/drivers/mstar2/hal/m7332/r2/mhal_r2.c
+- https://github.com/TCLOpenSource/mt9221/blob/098aa173622fa59a5531b9b01d8f9fc3b0e539f8/drivers/mstar2/drv/xc/Kconfig
+- Сравнение только для понимания различий SoC (не переносить регистры): `hal/m7642/r2/mhal_r2.c`, `hal/m7622/r2/mhal_r2.c` в той же ветке.

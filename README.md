@@ -30,3 +30,5 @@
 ## Experimental player
 
 The Kotlin/GLES prototype under `app/src/main/java/tv/memc/player/` is a separate experimental software player. It is not a system-wide MEMC implementation and does not process HDMI input.
+
+- [Анализ штатного MJC UI, Oceanus PictureManager и Factory FRC bridge](MEMC/INSTALLED_MJC_UI_AND_FACTORY_BRIDGE_RU.md)

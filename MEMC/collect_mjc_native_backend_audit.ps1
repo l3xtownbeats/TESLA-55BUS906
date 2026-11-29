@@ -224,6 +224,7 @@ public final class TeslaMJCReadOnlyProbe {
             inspectClass(loader, "com.mediatek.twoworlds.factory.clientwrapper.MtkTvFApiDisplayWrapper");
             inspectClass(loader, "com.mediatek.twoworlds.factory.common.MtkTvFApiDisplayTypes");
             inspectClass(loader, "com.mediatek.twoworlds.factory.common.MtkTvFApiDisplayTypes$EnumMemcLevel");
+            inspectClass(loader, "com.mediatek.twoworlds.factory.common.MtkTvFApiDisplayTypes$DispoutConfig");
             inspectClass(loader, "com.mediatek.twoworlds.factory.model.MtkTvFApiDispExtFrcDeviceInfo");
             inspectClass(loader, "com.android.tv.settings.partnercustomizer.picture.MJCActivity");
             inspectClass(loader, "com.android.tv.settings.partnercustomizer.picture.MJCFragment");

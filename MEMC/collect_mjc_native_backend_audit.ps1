@@ -169,7 +169,8 @@ public final class TeslaMJCReadOnlyProbe {
             }
 
             for (Field field : type.getDeclaredFields()) {
-                if (interesting(field.getName())) {
+                if (interesting(field.getName())
+                        || "MtkTvFApiDispExtFrcDeviceInfo".equals(type.getSimpleName())) {
                     line("FIELD " + field.getName() + " : " + field.getType().getName());
                 }
             }
@@ -185,7 +186,8 @@ public final class TeslaMJCReadOnlyProbe {
                 if (interesting(nested.getSimpleName())) {
                     line("NESTED_CLASS " + nested.getName());
                     for (Field field : nested.getDeclaredFields()) {
-                        if (interesting(field.getName())) {
+                        if (interesting(field.getName())
+                                || "MtkTvFApiDispExtFrcDeviceInfo".equals(nested.getSimpleName())) {
                             line("FIELD " + field.getName() + " : " + field.getType().getName());
                         }
                     }
@@ -424,7 +426,7 @@ try {
     foreach ($path in ($packageCandidates | Select-Object -Unique)) { Pull-And-Scan $path }
     foreach ($path in ($frameworkCandidates | Select-Object -Unique -First 40)) { Pull-And-Scan $path }
 
-    Invoke-NativeGetterProbe -DexPaths ($frameworkCandidates | Select-Object -Unique -First 40)
+    Invoke-NativeGetterProbe -DexPaths (($frameworkCandidates + $packageCandidates) | Select-Object -Unique -First 80)
 
     Add-Section "INTERPRETATION / SAFETY"
     Add-Report "The optional helper reflects method signatures and invokes only TVNative read-only getters."

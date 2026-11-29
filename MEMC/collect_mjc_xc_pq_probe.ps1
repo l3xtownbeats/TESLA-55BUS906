@@ -23,6 +23,7 @@ function Section([string]$name) {
     $script:log.Add(("=" * 74))
 }
 function ReadTV([string]$name, [string]$cmd) {
+    Write-Host ("[READ] " + $name) -ForegroundColor Cyan
     Section $name
     $script:log.Add("READ ONLY: adb shell $cmd")
     $out = @(& $script:adb -s $script:Serial shell $cmd 2>&1)
@@ -30,7 +31,7 @@ function ReadTV([string]$name, [string]$cmd) {
     if (!$out.Count) { $script:log.Add("[NO OUTPUT]") }
     foreach ($line in $out) { $script:log.Add((Redact ([string]$line))) }
     if ($code -ne 0) { $script:log.Add("[EXIT CODE: $code]") }
-    return ,$out
+    Write-Host ("[READ DONE] {0} ({1} lines, exit {2})" -f $name, $out.Count, $code)
 }
 function ExtractStrings([string]$path) {
     $bytes = [IO.File]::ReadAllBytes($path)
@@ -49,12 +50,17 @@ function PullAndScan([string]$remote) {
     $local = Join-Path $script:artifacts ("{0:D3}_{1}" -f $script:index, $name)
     Section ("PULL + STRING SCAN: " + $remote)
     $stdout = $local + ".stdout.txt"; $stderr = $local + ".stderr.txt"
+    Write-Host ("[PULL] " + $remote) -ForegroundColor Cyan
     $args = '-s "{0}" pull "{1}" "{2}"' -f $script:Serial, $remote, $local
     $p = Start-Process -FilePath $script:adb -ArgumentList $args -Wait -PassThru -NoNewWindow -RedirectStandardOutput $stdout -RedirectStandardError $stderr
     foreach ($f in @($stdout,$stderr)) {
         if (Test-Path $f) { foreach ($line in (Get-Content $f -ErrorAction SilentlyContinue)) { $script:log.Add((Redact ([string]$line))) } }
     }
-    if ($p.ExitCode -ne 0 -or !(Test-Path $local)) { $script:log.Add("[PULL FAILED: $($p.ExitCode)]"); return }
+    if ($p.ExitCode -ne 0 -or !(Test-Path $local)) {
+        $script:log.Add("[PULL FAILED: $($p.ExitCode)]")
+        Write-Host ("[PULL FAILED] {0} (exit {1})" -f $remote, $p.ExitCode) -ForegroundColor Yellow
+        return
+    }
     $item = Get-Item $local
     $script:log.Add("Bytes: $($item.Length)")
     if ($item.Length -eq 0) { $script:log.Add("[EMPTY FILE]"); return }
@@ -67,6 +73,7 @@ function PullAndScan([string]$remote) {
         foreach ($h in ($hits | Select-Object -First 180)) { $script:log.Add((Redact ([string]$h))) }
         if ($hits.Count -gt 180) { $script:log.Add("[Remaining matches saved beside binary]") }
     } else { $script:log.Add("[NO MATCHING PRINTABLE STRINGS]") }
+    Write-Host ("[SCAN DONE] {0}: {1} relevant strings" -f $name, $hits.Count)
 }
 
 try {
@@ -83,6 +90,7 @@ try {
     New-Item -ItemType Directory -Path $OutputDirectory -Force | Out-Null
     $script:artifacts = Join-Path $OutputDirectory "artifacts"
     New-Item -ItemType Directory -Path $script:artifacts -Force | Out-Null
+    Write-Host ("[OUTPUT] " + $OutputDirectory)
     $script:log = New-Object 'System.Collections.Generic.List[string]'
     $script:index = 0
     & $script:adb start-server | Out-Null
@@ -133,6 +141,7 @@ try {
     foreach ($remote in $targets) { PullAndScan $remote }
 
     foreach ($pkg in @("com.android.tv.settings","com.smartdevice.livetv","com.mediatek.tvinput","com.mediatek.tv.agent")) {
+        Write-Host ("[APK CHECK] " + $pkg) -ForegroundColor Cyan
         $paths = @(& $script:adb -s $script:Serial shell "pm path $pkg" 2>&1)
         foreach ($line in $paths) {
             if ([string]$line -match '^package:(/.*\.apk)$') { PullAndScan $Matches[1] }
@@ -143,8 +152,10 @@ try {
     $script:log.Add("END OF TARGETED MJC PROBE")
     $script:log.Add("No activation was attempted; no setting/property/service was changed.")
     $report = Join-Path $OutputDirectory "TESLA_M7332_MJC_XC_PQ_PROBE.txt"
+    Write-Host "[REPORT] Сохраняю текстовый отчёт..."
     $script:log | Out-File -LiteralPath $report -Encoding UTF8
     $zip = "$OutputDirectory.zip"
+    Write-Host "[ZIP] Упаковываю собранные данные..."
     Compress-Archive -Path (Join-Path $OutputDirectory "*") -DestinationPath $zip -Force
     Write-Host "ГОТОВО: $report" -ForegroundColor Green
     Write-Host "АРХИВ: $zip"

@@ -35,8 +35,15 @@ echo.
 echo Connected devices:
 adb devices
 echo.
+set "SERIAL="
+set /p SERIAL=ADB serial (leave blank only when exactly one device is authorized):
+echo.
 echo Starting targeted audit...
-powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0collect_mjc_native_backend_audit.ps1" -EnableNativeGetter
+if defined SERIAL (
+  powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0collect_mjc_native_backend_audit.ps1" -Serial "%SERIAL%" -EnableNativeGetter
+) else (
+  powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0collect_mjc_native_backend_audit.ps1" -EnableNativeGetter
+)
 set "AUDIT_EXIT=%ERRORLEVEL%"
 
 echo.

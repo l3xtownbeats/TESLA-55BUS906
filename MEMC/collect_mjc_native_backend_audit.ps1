@@ -332,7 +332,7 @@ try {
     Read-TV "06. REGISTERED DISPLAY/FACTORY HIDL SERVICES" "lshal list 2>/dev/null | grep -Ei 'IMtkTvFApiDisplay|IMtkTvFApiDisplayTest|mtktvfactory|IMtkTvApi|mmdisp|MJC|MEMC|FRC'; service list 2>/dev/null | grep -Ei 'tv|display|factory|mstar|mediatek'"
     Read-TV "07. RUNNING OEM TV SERVICES" "ps -A | grep -Ei 'mtktv|factory|mmdisp|mtal|mtkrm|dtv_svc|livetv|tv.settings'"
     Read-TV "08. FACTORY FRC IMPLEMENTATION LIBRARY FILES" "ls -l /vendor/lib/vendor.mediatek.tv.mtktvfactory@1.0-imp.so /vendor/lib/vendor.mediatek.tv.mtktvfactory@1.0.so /vendor/lib/vendor.mediatek.tv.mtktvapi@1.0.so /vendor/lib/vendor.mediatek.tv.mtktvapi@1.0-cwrapper.so /vendor/lib/vendor.mediatek.tv.mtktvapicustom@1.0-impl.so /vendor/lib/vendor.mediatek.tv.mtktvapicustom@1.0.so /vendor/lib/libmmdisp.so /vendor/lib/mstar.hardware.mmdisp@1.0-impl.so /vendor/lib/libutopia.so 2>&1"
-    Read-TV "09. TV FRAMEWORK JAR/APK CANDIDATES" "find /system/framework /system_ext/framework /vendor/framework /system/priv-app /system_ext/priv-app /system/product/app /product/priv-app /vendor/app -type f 2>/dev/null | grep -Ei 'tv|mediatek|mstar|oceanus|factory|settings|middleware|mtk' | grep -Ei '\\.(jar|apk)$' | head -80"
+    Read-TV "09. TV FRAMEWORK JAR/APK CANDIDATES" "find /system/framework /system_ext/framework /vendor/framework /system/priv-app /system_ext/priv-app /system/product/app /product/priv-app /vendor/app -type f 2>/dev/null | grep -Ei 'tv|mediatek|mstar|oceanus|factory|settings|middleware|mtk' | grep -Ei '\.(jar|apk) | head -80"
     Read-TV "10. MJC CONFIGURATION CONTEXT" "grep -n -B 8 -A 12 -i 'tv_picture_advanced_video_MJC' /vendor/etc/tv-settings-configs.xml; grep -inE 'MODULE_(XC|PQ|MVOP|VDEC_EX)' /vendor/etc/utopia.conf"
     Read-TV "11. FACTORY HIDL DECLARATION CONTEXT" "grep -RinE -B 3 -A 5 'mtktvfactory|IMtkTvFApiDisplay|IMtkTvFApiDisplayTest' /vendor/etc/vintf 2>/dev/null"
 
@@ -348,6 +348,119 @@ try {
     }
 
     $findLines = @(& $script:Adb -s $Serial shell "find /system/framework /system_ext/framework /vendor/framework /system/priv-app /system_ext/priv-app /system/product/app /product/priv-app /vendor/app -type f 2>/dev/null | grep -Ei 'tv|mediatek|mstar|oceanus|factory|settings|middleware|mtk' | grep -Ei '\\.(jar|apk)$' | head -80" 2>&1)
+    $frameworkCandidates = @($findLines | ForEach-Object { ([string]$_).Trim() } | Where-Object { $_ -match '^/' -and $_ -match '\.(jar|apk)$' })
+
+    $knownLibraries = @(
+        "/vendor/lib/vendor.mediatek.tv.mtktvfactory@1.0-imp.so",
+        "/vendor/lib/vendor.mediatek.tv.mtktvfactory@1.0.so",
+        "/vendor/lib/vendor.mediatek.tv.mtktvapi@1.0.so",
+        "/vendor/lib/vendor.mediatek.tv.mtktvapi@1.0-cwrapper.so",
+        "/vendor/lib/vendor.mediatek.tv.mtktvapicustom@1.0-impl.so",
+        "/vendor/lib/vendor.mediatek.tv.mtktvapicustom@1.0.so",
+        "/vendor/lib/mstar.hardware.mmdisp@1.0-impl.so",
+        "/vendor/lib/mstar.hardware.mmdisp@1.0.so",
+        "/vendor/lib/libmmdisp.so",
+        "/vendor/lib/libutopia.so",
+        "/vendor/lib/libOMX.MStar.so"
+    )
+
+    foreach ($path in $knownLibraries) { Pull-And-Scan $path }
+    foreach ($path in ($packageCandidates | Select-Object -Unique)) { Pull-And-Scan $path }
+    foreach ($path in ($frameworkCandidates | Select-Object -Unique -First 40)) { Pull-And-Scan $path }
+
+    Invoke-NativeGetterProbe -DexPaths ($frameworkCandidates | Select-Object -Unique -First 40)
+
+    Add-Section "INTERPRETATION / SAFETY"
+    Add-Report "The native helper, when explicitly enabled, reflects only getConfigValue_native and getMinMaxConfigValue_native."
+    Add-Report "No setConfigValue_native, HIDL setter, Utopia command, ioctl, sysfs write, NVRAM write, or Factory Menu change is used."
+    Add-Report "The FRC HIDL methods get_frc_device_info/get_frc_connect_status are inventoried but not invoked."
+    Add-Report "A readable MJC key or native value is not proof that intermediate frames are being generated."
+    Add-Report "The service implementation library (*mtktvfactory*-imp.so) is pulled separately from the HIDL interface proxy."
+    Add-Report "Binary pull/scan failures are recorded individually; they are not interpreted as absence of a feature."
+
+    $reportPath = Join-Path $script:OutputDirectory "TESLA_MJC_NATIVE_BACKEND_AUDIT.txt"
+    $script:Report | Out-File -LiteralPath $reportPath -Encoding UTF8
+    $zipPath = $script:OutputDirectory + ".zip"
+    Compress-Archive -Path (Join-Path $script:OutputDirectory "*") -DestinationPath $zipPath -Force
+
+    Write-Host ""
+    Write-Host "AUDIT COMPLETE" -ForegroundColor Green
+    Write-Host ("Report: " + $reportPath)
+    Write-Host ("ZIP: " + $zipPath)
+    Write-Host "No picture settings or firmware were changed."
+} catch {
+    Write-Host ("AUDIT ERROR: " + $_.Exception.Message) -ForegroundColor Red
+    if ($script:OutputDirectory -and (Test-Path -LiteralPath $script:OutputDirectory)) {
+        Add-Report ("FATAL: " + $_.Exception.Message)
+        $script:Report | Out-File (Join-Path $script:OutputDirectory "ERROR.txt") -Encoding UTF8
+    }
+    exit 1
+}
+ | head -80"
+    Read-TV "10. MJC CONFIGURATION CONTEXT" "grep -n -B 8 -A 12 -i 'tv_picture_advanced_video_MJC' /vendor/etc/tv-settings-configs.xml; grep -inE 'MODULE_(XC|PQ|MVOP|VDEC_EX)' /vendor/etc/utopia.conf"
+    Read-TV "11. FACTORY HIDL DECLARATION CONTEXT" "grep -RinE -B 3 -A 5 'mtktvfactory|IMtkTvFApiDisplay|IMtkTvFApiDisplayTest' /vendor/etc/vintf 2>/dev/null"
+
+    $packageLines = @(& $script:Adb -s $Serial shell "pm list packages -f" 2>&1)
+    $packageCandidates = @()
+    foreach ($line in $packageLines) {
+        $s = [string]$line
+        if ($s -match '^package:(.+\.apk)=([A-Za-z0-9._]+)$') {
+            if ($Matches[2] -match '(?i)smartdevice\.factory|smartdevice\.livetv|mediatek\.tvinput|mediatek\.tv\.agent|android\.tv\.settings|mstar\.android\.tv|tianci\.localmedia|epopplayer') {
+                $packageCandidates += $Matches[1]
+            }
+        }
+    }
+
+    $findLines = @(& $script:Adb -s $Serial shell "find /system/framework /system_ext/framework /vendor/framework /system/priv-app /system_ext/priv-app /system/product/app /product/priv-app /vendor/app -type f 2>/dev/null | grep -Ei 'tv|mediatek|mstar|oceanus|factory|settings|middleware|mtk' | grep -Ei '\.(jar|apk) | head -80" 2>&1)
+    $frameworkCandidates = @($findLines | ForEach-Object { ([string]$_).Trim() } | Where-Object { $_ -match '^/' -and $_ -match '\.(jar|apk)$' })
+
+    $knownLibraries = @(
+        "/vendor/lib/vendor.mediatek.tv.mtktvfactory@1.0-imp.so",
+        "/vendor/lib/vendor.mediatek.tv.mtktvfactory@1.0.so",
+        "/vendor/lib/vendor.mediatek.tv.mtktvapi@1.0.so",
+        "/vendor/lib/vendor.mediatek.tv.mtktvapi@1.0-cwrapper.so",
+        "/vendor/lib/vendor.mediatek.tv.mtktvapicustom@1.0-impl.so",
+        "/vendor/lib/vendor.mediatek.tv.mtktvapicustom@1.0.so",
+        "/vendor/lib/mstar.hardware.mmdisp@1.0-impl.so",
+        "/vendor/lib/mstar.hardware.mmdisp@1.0.so",
+        "/vendor/lib/libmmdisp.so",
+        "/vendor/lib/libutopia.so",
+        "/vendor/lib/libOMX.MStar.so"
+    )
+
+    foreach ($path in $knownLibraries) { Pull-And-Scan $path }
+    foreach ($path in ($packageCandidates | Select-Object -Unique)) { Pull-And-Scan $path }
+    foreach ($path in ($frameworkCandidates | Select-Object -Unique -First 40)) { Pull-And-Scan $path }
+
+    Invoke-NativeGetterProbe -DexPaths ($frameworkCandidates | Select-Object -Unique -First 40)
+
+    Add-Section "INTERPRETATION / SAFETY"
+    Add-Report "The native helper, when explicitly enabled, reflects only getConfigValue_native and getMinMaxConfigValue_native."
+    Add-Report "No setConfigValue_native, HIDL setter, Utopia command, ioctl, sysfs write, NVRAM write, or Factory Menu change is used."
+    Add-Report "The FRC HIDL methods get_frc_device_info/get_frc_connect_status are inventoried but not invoked."
+    Add-Report "A readable MJC key or native value is not proof that intermediate frames are being generated."
+    Add-Report "The service implementation library (*mtktvfactory*-imp.so) is pulled separately from the HIDL interface proxy."
+    Add-Report "Binary pull/scan failures are recorded individually; they are not interpreted as absence of a feature."
+
+    $reportPath = Join-Path $script:OutputDirectory "TESLA_MJC_NATIVE_BACKEND_AUDIT.txt"
+    $script:Report | Out-File -LiteralPath $reportPath -Encoding UTF8
+    $zipPath = $script:OutputDirectory + ".zip"
+    Compress-Archive -Path (Join-Path $script:OutputDirectory "*") -DestinationPath $zipPath -Force
+
+    Write-Host ""
+    Write-Host "AUDIT COMPLETE" -ForegroundColor Green
+    Write-Host ("Report: " + $reportPath)
+    Write-Host ("ZIP: " + $zipPath)
+    Write-Host "No picture settings or firmware were changed."
+} catch {
+    Write-Host ("AUDIT ERROR: " + $_.Exception.Message) -ForegroundColor Red
+    if ($script:OutputDirectory -and (Test-Path -LiteralPath $script:OutputDirectory)) {
+        Add-Report ("FATAL: " + $_.Exception.Message)
+        $script:Report | Out-File (Join-Path $script:OutputDirectory "ERROR.txt") -Encoding UTF8
+    }
+    exit 1
+}
+ | head -80" 2>&1)
     $frameworkCandidates = @($findLines | ForEach-Object { ([string]$_).Trim() } | Where-Object { $_ -match '^/' -and $_ -match '\.(jar|apk)$' })
 
     $knownLibraries = @(

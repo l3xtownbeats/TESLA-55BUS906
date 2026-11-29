@@ -175,3 +175,12 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\MEMC\collect_mjc_native_ba
 Это дополнительно подтверждает, что Settings UI различает `MJC supported` и несколько vendor/display-specific режимов; отдельный `SupportExtFrcType` может быть частью hardware profile selection. Пока неизвестно, проверяет ли `isSupportMJC` сам M7332 hardware, внешний FRC model, panel profile, project config или лицензии. Имена custom command keys с суффиксом `_MMD` зафиксированы, но нельзя трактовать суффикс как конкретную подсистему без call path/enum declaration.
 
 Новый collector дополнительно отражает `MtkTvFApiDisplayTypes$DispoutConfig`, чтобы снять точный набор полей `m_u32SupportExtFrcType` и возможных связанных параметров с установленного class metadata.
+## 12. Дополнительный белый список read-only runtime getter вызовов
+
+В optional режиме `-EnableNativeGetter` collector теперь не ограничивается `TVNative` config keys. После отражения method metadata он пытается получить singleton через статический no-argument `getInstance()` и вызывает только exact whitelist безаргументных getters:
+
+`getFrcConnectStatus`, `getFrcDeviceInfo`, `getFRCVersion`, `getFrcflag`, `getFrcflag_native`, `getIsFrcEnable`, `getMEMC`, `hasMemc`, `isSupportMJC`, `getMemcEffectMode`, `getMemcDemoPartition`, `getCurrentMemcEffect`, `getCurrentMemcDemoPartitionMode`.
+
+Вызов пропускается, если метод требует параметры или callback, объект не удалось безопасно получить через `getInstance()`, или method body недоступен. Для объекта результата helper выводит тип и primitive/string/enum fields; в частности, это может раскрыть `u32ExtFrcModel` у `MtkTvFApiDispExtFrcDeviceInfo`. HIDL generated callback API с параметрами не вызывается напрямую.
+
+Никакие методы `set*`, `setMemcEffect`, `setMemcDemoPartition`, `set_picture_param`, `set_pq_value`, `set_freerun_control`, `set_output_timing`, `MDrv_FRC_ByPass_Enable` и другие bypass/setters не присутствуют в whitelist. Это read-query режим, но vendor getter может открыть IPC к TV service, поэтому он запускается только при явном `-EnableNativeGetter`.

@@ -93,3 +93,14 @@ Panelook указывает «120 Hz (60 Hz Input): Embedded MEMC Circuit» дл
 Это намного более сильное доказательство общей OEM-модульной платформы, чем внешнее сходство дизайна. Но TB00 и TB01 не следует считать полностью одинаковыми: возможны изменения open-cell, T-CON, LED-подсветки, шлейфов и калибровки. Номер установленной open-cell всё ещё нужно подтвердить отдельно.
 
 Подробности: [SKYWORTH_PLATFORM_LINK_RU.md](SKYWORTH_PLATFORM_LINK_RU.md).
+
+## Дополнение: не путать 8-bit + FRC с MEMC
+
+В BOE HV550QUB-F70 Rev.P2 от 2020-05-21 строка `8-bit + FRC color depth` сопровождается описанием 1.07G colors. В данном контексте FRC — frame-rate control dithering для получения промежуточных оттенков (расширения разрядности цвета), а не доказательство motion estimation / motion compensation и не MEMC.
+
+Отдельно Panelook для конкретной записи HV550QUB-F70 Rev2.0 перечисляет `120Hz (60Hz Input): Embedded MEMC Circuit` и 240Hz режим, но прямо предупреждает, что характеристики могут быть неточными. BOE Rev.P2 manufacturer product specification не описывает ME/MC блок или пользовательский MEMC режим. Близкая сервисная спецификация Skyworth 9K54B-55G7A для той же модели BOE cell указывает `MEMC: No`, 50/60Hz и отдельный T-CON. Эти документы противоречат друг другу на уровне разных ревизий/вариантов; ни один не доказывает установленную cell в Tesla TB01.
+
+Источники:
+- BOE HV550QUB-F70 Product Specification Rev.P2: https://www.scribd.com/document/717737452/HV550QUB-F70-Product-Spec-P2-20200521-1666592586-pdf
+- Panelook HV550QUB-F70 Rev2.0 (вторичная запись с disclaimer): https://www.panelook.com/modelsearch.php/DMF5008N-S_Kyocera_N/E2741KS063_PDI_N/HV550QUB-F70_Rev2.0_BOE_55_CELL_parameter_71451.html
+- Skyworth 9K54B-55G7A service specification: https://www.scribd.com/document/782358819/Manual-Service-9K54B-2

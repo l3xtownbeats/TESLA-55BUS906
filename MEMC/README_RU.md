@@ -48,3 +48,4 @@ Android-приложение не может добавить полноценн
 - [Штатный MJC UI и OEM Factory/PictureManager bridge](INSTALLED_MJC_UI_AND_FACTORY_BRIDGE_RU.md)
 - [Сопоставление открытого MStar FRC/MEMC API](OPEN_MSTAR_FRC_MEMC_API_RU.md)
 - [Полный разбор новых MEMC/FRC exports libutopia.so](LIBUTOPIA_FULL_SYMBOL_REVIEW_RU.md)
+- [Запуск адресного MJC/FRC аудита в один клик (Windows BAT)](RUN_MJC_NATIVE_AUDIT.bat)

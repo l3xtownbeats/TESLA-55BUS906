@@ -44,3 +44,7 @@ Android-приложение не может добавить полноценн
 
 - [Полный обзор репозитория и состояния MEMC, включая экспериментальный GLES-плеер](REPOSITORY_FULL_REVIEW_RU.md)
 - [Новый адресный сборщик MJC native backend / Factory implementation (read-only)](collect_mjc_native_backend_audit.ps1)
+
+- [Штатный MJC UI и OEM Factory/PictureManager bridge](INSTALLED_MJC_UI_AND_FACTORY_BRIDGE_RU.md)
+- [Сопоставление открытого MStar FRC/MEMC API](OPEN_MSTAR_FRC_MEMC_API_RU.md)
+- [Полный разбор новых MEMC/FRC exports libutopia.so](LIBUTOPIA_FULL_SYMBOL_REVIEW_RU.md)

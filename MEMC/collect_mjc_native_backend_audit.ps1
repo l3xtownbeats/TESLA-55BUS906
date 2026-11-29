@@ -129,6 +129,7 @@ function Invoke-NativeGetterProbe([string[]]$DexPaths) {
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
 
 public final class TeslaMJCReadOnlyProbe {
     private static void line(String s) {
@@ -204,6 +205,108 @@ public final class TeslaMJCReadOnlyProbe {
         }
     }
 
+    private static Object findSingleton(Class<?> type) {
+        try {
+            for (Method method : type.getDeclaredMethods()) {
+                if (!"getInstance".equals(method.getName())
+                        || method.getParameterTypes().length != 0
+                        || !Modifier.isStatic(method.getModifiers())) {
+                    continue;
+                }
+                method.setAccessible(true);
+                Object value = method.invoke(null);
+                if (value != null && type.isInstance(value)) {
+                    line("SINGLETON_OK " + type.getName() + ".getInstance()");
+                    return value;
+                }
+                line("SINGLETON_RETURN_TYPE " + type.getName() + " -> "
+                        + (value == null ? "null" : value.getClass().getName()));
+            }
+        } catch (Throwable t) {
+            line("SINGLETON_ERROR " + type.getName() + " : " + t.toString());
+        }
+        return null;
+    }
+
+    private static void printResultFields(Object value) {
+        if (value == null) {
+            line("RESULT_VALUE null");
+            return;
+        }
+        Class<?> type = value.getClass();
+        line("RESULT_TYPE " + type.getName() + " = " + value.toString());
+        for (Field field : type.getDeclaredFields()) {
+            try {
+                field.setAccessible(true);
+                Object fieldValue = field.get(value);
+                if (fieldValue == null || field.getType().isPrimitive()
+                        || fieldValue instanceof Number || fieldValue instanceof Boolean
+                        || fieldValue instanceof CharSequence || fieldValue.getClass().isEnum()) {
+                    line("RESULT_FIELD " + field.getName() + " = " + String.valueOf(fieldValue));
+                } else {
+                    line("RESULT_FIELD " + field.getName() + " : " + field.getType().getName());
+                }
+            } catch (Throwable t) {
+                line("RESULT_FIELD_ERROR " + field.getName() + " : " + t.toString());
+            }
+        }
+    }
+
+    private static void probeReadOnlyGetters(ClassLoader loader, String className) {
+        String[] allowed = {
+            "getFrcConnectStatus",
+            "getFrcDeviceInfo",
+            "getFRCVersion",
+            "getFrcflag",
+            "getFrcflag_native",
+            "getIsFrcEnable",
+            "getMEMC",
+            "hasMemc",
+            "isSupportMJC",
+            "getMemcEffectMode",
+            "getMemcDemoPartition",
+            "getCurrentMemcEffect",
+            "getCurrentMemcDemoPartitionMode"
+        };
+        try {
+            Class<?> type = loader.loadClass(className);
+            Object instance = findSingleton(type);
+            Method[] methods = type.getDeclaredMethods();
+            for (Method method : methods) {
+                boolean permitted = false;
+                for (String name : allowed) {
+                    if (name.equals(method.getName())) {
+                        permitted = true;
+                        break;
+                    }
+                }
+                if (!permitted) continue;
+                if (method.getParameterTypes().length != 0) {
+                    line("GETTER_SKIPPED_ARGS " + type.getName() + "." + method.getName()
+                            + " argc=" + method.getParameterTypes().length);
+                    continue;
+                }
+                boolean isStatic = Modifier.isStatic(method.getModifiers());
+                Object receiver = isStatic ? null : instance;
+                if (!isStatic && receiver == null) {
+                    line("GETTER_SKIPPED_NO_INSTANCE " + type.getName() + "." + method.getName());
+                    continue;
+                }
+                try {
+                    method.setAccessible(true);
+                    Object result = method.invoke(receiver);
+                    line("READONLY_GETTER " + type.getName() + "." + method.getName());
+                    printResultFields(result);
+                } catch (Throwable t) {
+                    line("READONLY_GETTER_ERROR " + type.getName() + "." + method.getName()
+                            + " : " + t.toString());
+                }
+            }
+        } catch (Throwable t) {
+            line("GETTER_CLASS_UNAVAILABLE " + className + " : " + t.toString());
+        }
+    }
+
     public static void main(String[] args) {
         line("TESLA_MJC_NATIVE_GETTER_PROBE_BEGIN");
         if (args.length < 2) {
@@ -234,6 +337,15 @@ public final class TeslaMJCReadOnlyProbe {
             inspectClass(loader, "TLOceanus.Tv.Service.PictureManager.PictureManagerDefinitions.EN_MEMC_EFFECT_MODE");
             inspectClass(loader, "TLOceanus.Tv.Service.PictureManager.PictureManagerDefinitions.EN_MEMC_DEMO_PARTITION");
             inspectClass(loader, "com.mediatek.twoworlds.tv.TVNative");
+
+            // Whitelisted no-argument getters only. All setters and callback-based
+            // methods with arguments are skipped. No display/PQ write operation runs.
+            probeReadOnlyGetters(loader, "com.mediatek.twoworlds.factory.MtkTvFApiDisplay");
+            probeReadOnlyGetters(loader, "com.mediatek.twoworlds.factory.clientwrapper.MtkTvFApiDisplayWrapper");
+            probeReadOnlyGetters(loader, "TLOceanus.Tv.Service.PictureManager.PictureManager");
+            probeReadOnlyGetters(loader, "com.android.tv.settings.partnercustomizer.picture.MJCFragment");
+            probeReadOnlyGetters(loader, "com.android.tv.settings.partnercustomizer.picture.MJCActivity$SettingsFragment");
+            probeReadOnlyGetters(loader, "com.mediatek.twoworlds.tv.TVNative");
 
             Class<?> tvNative = loader.loadClass("com.mediatek.twoworlds.tv.TVNative");
             Method getter = tvNative.getDeclaredMethod(
@@ -430,8 +542,8 @@ try {
     Invoke-NativeGetterProbe -DexPaths (($frameworkCandidates + $packageCandidates) | Select-Object -Unique -First 80)
 
     Add-Section "INTERPRETATION / SAFETY"
-    Add-Report "The optional helper reflects method signatures and invokes only TVNative read-only getters."
-    Add-Report "No setConfigValue_native, HIDL setter, Utopia command, ioctl, sysfs write, NVRAM write, or Factory Menu change is used."
+    Add-Report "The optional helper reflects method signatures and invokes only a fixed whitelist of no-argument getters plus TVNative read-only config getters; methods requiring callbacks/arguments are skipped."
+    Add-Report "No setConfigValue_native, setMemcEffect, setMemcDemoPartition, HIDL setter, Utopia command, ioctl, sysfs write, NVRAM write, or Factory Menu change is used."
     Add-Report "The FRC HIDL methods get_frc_device_info/get_frc_connect_status are inventoried but not invoked."
     Add-Report "A readable MJC key or native value is not proof that intermediate frames are being generated."
     Add-Report "The service implementation library (*mtktvfactory*-imp.so) is pulled separately from the HIDL interface proxy."

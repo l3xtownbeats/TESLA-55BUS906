@@ -24,3 +24,9 @@
 
 - [Глубокий read-only аудит MediaTek HIDL / vendor PQ / MStar M7332](MEMC/collect_m7332_deep_audit.ps1)
 - [Руководство по интерпретации результатов глубокого PQ/MEMC аудита](MEMC/PROBE_RESULTS_GUIDE_RU.md)
+- [Полный технический обзор всего репозитория, MEMC backend и GPU-плеера](MEMC/REPOSITORY_FULL_REVIEW_RU.md)
+- [Адресный read-only аудит MJC native backend и Factory implementation](MEMC/collect_mjc_native_backend_audit.ps1)
+
+## Experimental player
+
+The Kotlin/GLES prototype under `app/src/main/java/tv/memc/player/` is a separate experimental software player. It is not a system-wide MEMC implementation and does not process HDMI input.

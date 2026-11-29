@@ -34,13 +34,19 @@ function ReadTV([string]$name, [string]$cmd) {
     Write-Host ("[READ DONE] {0} ({1} lines, exit {2})" -f $name, $out.Count, $code)
 }
 function ExtractStrings([string]$path) {
+    Write-Host "[SCAN] Читаю бинарный файл..." -ForegroundColor DarkCyan
     $bytes = [IO.File]::ReadAllBytes($path)
     $result = New-Object 'System.Collections.Generic.List[string]'
+    $seen = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::Ordinal)
     foreach ($enc in @([Text.Encoding]::ASCII, [Text.Encoding]::Unicode)) {
         $str = $enc.GetString($bytes)
-        foreach ($m in [regex]::Matches($str, '[\x20-\x7E]{5,}')) { $result.Add($m.Value) }
+        foreach ($m in [regex]::Matches($str, '[\x20-\x7E]{5,}')) {
+            if ($seen.Add($m.Value)) { $result.Add($m.Value) }
+        }
+        Remove-Variable str -ErrorAction SilentlyContinue
     }
-    return @($result | Select-Object -Unique)
+    Write-Host ("[SCAN] Извлечено уникальных строк: {0}" -f $result.Count)
+    return ,$result.ToArray()
 }
 function PullAndScan([string]$remote) {
     $script:index++
@@ -64,9 +70,13 @@ function PullAndScan([string]$remote) {
     $item = Get-Item $local
     $script:log.Add("Bytes: $($item.Length)")
     if ($item.Length -eq 0) { $script:log.Add("[EMPTY FILE]"); return }
+    Write-Host ("[PULL DONE] {0:N0} bytes; считаю SHA256..." -f $item.Length) -ForegroundColor Green
     $script:log.Add("SHA256: $((Get-FileHash $local -Algorithm SHA256).Hash)")
     $pattern = '(?i)\bMJC\b|vendor\.mtk\.mjc|tv_picture_advanced_video_MJC|motion|judder|de.?blur|de.?judder|MEMC|interpolat|MApi.*(XC|PQ)|MDrv.*(XC|PQ)|MtkTv.*(Picture|Display)|MODULE_(XC|PQ)|utopia|pqu|PQ_|XC_'
-    $hits = @(ExtractStrings $local | Where-Object { $_ -match $pattern } | Select-Object -First 500)
+    Write-Host "[SCAN START] Ищу строки MJC / MEMC / XC / PQ..." -ForegroundColor DarkCyan
+    $allStrings = @(ExtractStrings $local)
+    $hits = @($allStrings | Where-Object { $_ -match $pattern } | Select-Object -First 500)
+    Remove-Variable allStrings -ErrorAction SilentlyContinue
     $script:log.Add("Relevant strings: $($hits.Count)")
     if ($hits.Count) {
         $hits | ForEach-Object { Redact ([string]$_) } | Out-File ($local + ".matches.txt") -Encoding UTF8

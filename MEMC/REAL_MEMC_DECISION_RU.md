@@ -152,3 +152,7 @@ Panelook для HV550QUB-F70 Rev2.0 действительно показыва�
 **Обновлённый статус:** OEM FRC-query interface и MJC native-key mapping обнаружены; hardware MEMC, внешний FRC device, результат read-only query и setter кадровой интерполяции по-прежнему не подтверждены. Ничего в настройках или регистровом пространстве телевизора не изменялось.
 
 Полный обзор: [REPOSITORY_FULL_REVIEW_RU.md](REPOSITORY_FULL_REVIEW_RU.md).
+
+## Техническое уточнение по открытому FRC-R2 driver path (2026-11-29)
+
+Открытая ветка `TCLOpenSource/mt9221` показывает, что `MSTAR_R2` и `MSTAR_FRC_R2` по умолчанию выключены в Kconfig. При их включении generic driver умеет читать partition `frc` по boot параметру `FRC_R2_INFO` и передавать её адрес в SoC HAL. На M7332 HAL Enable/Disable остаются заглушками `Chip not support`. Варианты M7622/M7642 действительно имеют register/clock sequencing, но это другие SoC. Не использовать их код для TESLA. В том же открытом BSP папка `drivers/mstar2/drv/xc/` содержит только Kconfig; исходники закрытого XC/PQ implementation отсутствуют. Значит, R2 путь исключён как способ разблокировки, а закрытый XC/PQ остаётся отдельной, ещё не раскрытой возможностью.

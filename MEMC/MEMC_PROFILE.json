@@ -41,7 +41,7 @@
   },
   "ui": {
     "memc": {
-      "status": "unavailable_until_backend_verified",
+      "status": "mjc_ui_component_present_runtime_capability_unverified",
       "options": [],
       "show_enabled_state": false
     },
@@ -78,7 +78,7 @@
     "do_not_run_4k_software_interpolation_in_background": true,
     "do_not_affect_ram_cleaner": true
   },
-  "implementation_status": "mjc_preference_and_frc_query_interface_found; hardware_frame_interpolation_and_enable_setter_unverified",
+  "implementation_status": "mjc_ui_and_control_api_symbols_present; hardware_frame_interpolation_and_activation_unverified",
   "evidence": {
     "related_g7a_service_spec": {
       "chassis": "9K54B-55G7A",
@@ -199,6 +199,88 @@
         "whether interpolation hardware block is present and enabled"
       ],
       "safety": "Do not call MDrv_FRC_ByPass_Enable or unknown FRC/MEMC symbols."
+    },
+    "installed_mjc_ui_and_factory_bridge": {
+      "source_dumps": {
+        "tv_settings_plus": {
+          "file": "013_TvSettingsPlus.apk.matches.txt",
+          "blob_sha": "189359504ce9b29898d53cc6d7282912fc121c14",
+          "size_bytes": 6105393
+        },
+        "oceanus_live_tv": {
+          "file": "014_OceanusLiveTv.apk.matches.txt",
+          "blob_sha": "b29da8a9be7422068af925374fa5df3252932068",
+          "size_bytes": 16185988
+        },
+        "mtk_tv_input": {
+          "file": "015_MtkTvInput.apk.matches.txt",
+          "blob_sha": "e092f1e1c346c80811c05cb82aab98d900abd1a6",
+          "size_bytes": 1150725
+        }
+      },
+      "settings_ui_classes": [
+        "MJCActivity",
+        "MJCFragment",
+        "MJCActivity$SettingsFragment",
+        "MenuMjcDemoDialog"
+      ],
+      "settings_preferences": [
+        "AdvanceVideoMJCPref",
+        "AdvanceVideoMJCEffectPref",
+        "AdvanceVideoMJCDemoPref",
+        "AdvanceVideoMJCDemoPartitionPref"
+      ],
+      "native_config_ids": [
+        "CFG_VIDEO_VID_MJC_DEMO",
+        "CFG_VIDEO_VID_MJC_DEMO_STATUS",
+        "CFG_VIDEO_VID_MJC_EFFECT",
+        "CFG_VIDEO_VID_MJC_FUNC",
+        "CFG_VIDEO_VID_MJC_MODE"
+      ],
+      "native_config_keys": [
+        "g_video__vid_mjc_demo",
+        "g_video__vid_mjc_effect",
+        "g_video__vid_mjc_func",
+        "g_video__vid_mjc_mode",
+        "g_video__vid_mjc_status"
+      ],
+      "memc_level_enum": [
+        "E_MTK_FAPI_DISP_MEMC_LEVEL_OFF",
+        "E_MTK_FAPI_DISP_MEMC_LEVEL_LOW",
+        "E_MTK_FAPI_DISP_MEMC_LEVEL_MID",
+        "E_MTK_FAPI_DISP_MEMC_LEVEL_HIGH"
+      ],
+      "oceanus_picture_manager_methods": [
+        "getMemcEffectMode",
+        "setMemcEffect",
+        "getMemcDemoPartition",
+        "setMemcDemoPartition",
+        "getCurrentMemcEffect",
+        "getCurrentMemcDemoPartitionMode"
+      ],
+      "capability_method_candidates": [
+        "hasMemc",
+        "getIsFrcEnable",
+        "getFrcflag",
+        "getFrcflag_native"
+      ],
+      "frc_info_types": [
+        "MtkTvFApiDispExtFrcDeviceInfo",
+        "u32ExtFrcModel",
+        "E_MTK_FAPI_KEY_TYPE_SYS_BOARD_EXT_FRC_TYPE"
+      ],
+      "vendor_mode_mappings": [
+        "transToMtkMemcEffectMode",
+        "transToSkyMemcEffectMode",
+        "transToMtkMemcDemoPartion",
+        "transToSkyMemcDemoPartion"
+      ],
+      "strings_present_in_installed_apk_dumps": true,
+      "runtime_methods_reflected_on_tesla": false,
+      "capability_gate_result": null,
+      "setter_invoked": false,
+      "frame_interpolation_runtime_verified": false,
+      "note": "These are symbols/resources present in saved APK dumps. Method bodies, runtime visibility and capability results still require on-TV reflection/query."
     }
   },
   "global_requirement": {

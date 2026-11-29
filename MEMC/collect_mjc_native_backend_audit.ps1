@@ -36,7 +36,6 @@ function Read-TV([string]$Name, [string]$Command) {
     if ($lines.Count -eq 0) { Add-Report "[NO OUTPUT]" }
     foreach ($line in $lines) { Add-Report ([string]$line) }
     if ($code -ne 0) { Add-Report ("[EXIT CODE: " + $code + "]") }
-    return ,$lines
 }
 
 function Get-PrintableStrings([string]$Path) {
@@ -283,7 +282,7 @@ try {
 
     Read-TV "01. MJC SETTINGS DATABASE VALUES" "settings get system tv_picture_advance_video_mjc_effect; settings get global tv_picture_advance_video_mjc_effect; settings get secure tv_picture_advance_video_mjc_effect; settings get system tv_picture_video_mjc_demo_partition; settings get global tv_picture_video_mjc_demo_partition; settings get secure tv_picture_video_mjc_demo_partition"
     Read-TV "02. ALL MJC/MOTION/PQ SETTINGS KEYS" "settings list system | grep -Ei 'mjc|memc|motion|judder|picture|pq'; settings list global | grep -Ei 'mjc|memc|motion|judder|picture|pq'; settings list secure | grep -Ei 'mjc|memc|motion|judder|picture|pq'"
-    Read-TV "03. MJC/MOTION/FRC PROPERTIES" "getprop | grep -Ei 'mjc|memc|motion|judder|frc|picture|pq'"
+    Read-TV "03. MJC/MOTION/FRC PROPERTIES" "getprop | grep -Ei 'mjc|memc|motion|judder|frc|picture|pq'; getprop vendor.mtk.mjc; getprop persist.vendor.mtk.mjc; getprop ro.vendor.mtk.mjc"
     Read-TV "04. OEM TV PACKAGES AND APK PATHS" "pm list packages -f | grep -Ei 'tv|mediatek|mstar|oceanus|factory|livetv|settings|epop'"
     Read-TV "05. TARGETED OEM PACKAGE PATHS" "for p in com.smartdevice.factory com.smartdevice.livetv com.mediatek.tvinput com.mediatek.tvinputservice.arbitratorservice com.mediatek.tv.agent com.android.tv.settings com.mstar.android.tv.disclaimercustomization com.tianci.localmedia com.smartdevice.epopplayer; do echo ==== $p; pm path $p 2>/dev/null; done"
     Read-TV "06. REGISTERED DISPLAY/FACTORY HIDL SERVICES" "lshal list 2>/dev/null | grep -Ei 'IMtkTvFApiDisplay|IMtkTvFApiDisplayTest|mtktvfactory|IMtkTvApi|mmdisp|MJC|MEMC|FRC'; service list 2>/dev/null | grep -Ei 'tv|display|factory|mstar|mediatek'"

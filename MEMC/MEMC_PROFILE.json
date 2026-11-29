@@ -297,7 +297,25 @@
         "partner_mjc_demo.png",
         "partner_mjc_on_off.png"
       ],
-      "dispout_config_metadata_reflection_added": true
+      "dispout_config_metadata_reflection_added": true,
+      "read_only_runtime_getters_whitelisted": [
+        "getFrcConnectStatus",
+        "getFrcDeviceInfo",
+        "getFRCVersion",
+        "getFrcflag",
+        "getFrcflag_native",
+        "getIsFrcEnable",
+        "getMEMC",
+        "hasMemc",
+        "isSupportMJC",
+        "getMemcEffectMode",
+        "getMemcDemoPartition",
+        "getCurrentMemcEffect",
+        "getCurrentMemcDemoPartitionMode"
+      ],
+      "read_only_getter_probe_on_device_executed": false,
+      "read_only_getter_helper_compiled_with_jdk": true,
+      "frc_device_info_field_dump_planned": true
     }
   },
   "global_requirement": {

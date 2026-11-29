@@ -123,11 +123,51 @@ function Invoke-NativeGetterProbe([string[]]$DexPaths) {
 
     $source = @'
 import java.lang.reflect.Constructor;
+import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 
 public final class TeslaMJCReadOnlyProbe {
     private static void line(String s) {
         System.out.println(s);
+    }
+
+    private static boolean interesting(String name) {
+        String n = name.toLowerCase();
+        return n.contains("frc") || n.contains("mjc") || n.contains("memc")
+                || n.contains("motion") || n.contains("picture") || n.contains("pq")
+                || n.contains("tcon") || n.contains("freerun")
+                || n.contains("getconfig") || n.contains("setconfig");
+    }
+
+    private static void inspectClass(ClassLoader loader, String name) {
+        try {
+            Class<?> type = loader.loadClass(name);
+            line("CLASS_FOUND " + type.getName());
+            for (Method method : type.getDeclaredMethods()) {
+                if (interesting(method.getName())) {
+                    StringBuilder sig = new StringBuilder();
+                    sig.append("METHOD ").append(method.getName()).append(" -> ")
+                       .append(method.getReturnType().getName()).append("(");
+                    Class<?>[] params = method.getParameterTypes();
+                    for (int i = 0; i < params.length; i++) {
+                        if (i > 0) sig.append(", ");
+                        sig.append(params[i].getName());
+                    }
+                    sig.append(")");
+                    line(sig.toString());
+                }
+            }
+            for (Class<?> nested : type.getDeclaredClasses()) {
+                if (interesting(nested.getSimpleName())) {
+                    line("NESTED_CLASS " + nested.getName());
+                    for (Field field : nested.getDeclaredFields()) {
+                        line("FIELD " + field.getName() + " : " + field.getType().getName());
+                    }
+                }
+            }
+        } catch (Throwable t) {
+            line("CLASS_NOT_FOUND " + name + " : " + t.toString());
+        }
     }
 
     public static void main(String[] args) {
@@ -141,12 +181,17 @@ public final class TeslaMJCReadOnlyProbe {
             Class<?> pcl = Class.forName("dalvik.system.PathClassLoader");
             Constructor<?> ctor = pcl.getConstructor(
                     String.class, String.class, ClassLoader.class);
-            Object loader = ctor.newInstance(
+            Object loaderObject = ctor.newInstance(
                     args[0], args[1], ClassLoader.getSystemClassLoader());
+            ClassLoader loader = (ClassLoader) loaderObject;
 
-            Class<?> tvNative = ((ClassLoader) loader)
-                    .loadClass("com.mediatek.twoworlds.tv.TVNative");
+            // Metadata inspection only: no getInstance(), HIDL transactions,
+            // setters, or display/PQ mutations are performed here.
+            inspectClass(loader, "com.mediatek.twoworlds.factory.MtkTvFApiDisplay");
+            inspectClass(loader, "com.mediatek.twoworlds.factory.common.MtkTvFApiDisplayTypes");
+            inspectClass(loader, "com.mediatek.twoworlds.tv.TVNative");
 
+            Class<?> tvNative = loader.loadClass("com.mediatek.twoworlds.tv.TVNative");
             Method getter = tvNative.getDeclaredMethod(
                     "getConfigValue_native", int.class, String.class);
             Method minMax = tvNative.getDeclaredMethod(
@@ -186,7 +231,6 @@ public final class TeslaMJCReadOnlyProbe {
     }
 }
 '@
-
     $srcDir = Join-Path $script:OutputDirectory "native_probe_src"
     $classesDir = Join-Path $script:OutputDirectory "native_probe_classes"
     New-Item -ItemType Directory -Path $srcDir -Force | Out-Null

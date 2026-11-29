@@ -9,15 +9,15 @@ param(
 # No Settings writes, setprop, HIDL setters, Utopia setters, ioctl,
 # sysfs/NVRAM writes, root, firmware flashing, or app installation.
 #
-# EnableNativeGetter builds a tiny temporary Java probe on the PC, pushes it
-# to /data/local/tmp, and invokes ONLY getConfigValue_native/getMinMax... .
-# The temporary JAR is removed after the query. No setter is reflected or called.
+# -EnableNativeGetter builds a temporary Java helper on the PC, pushes it
+# to /data/local/tmp, invokes only TVNative getters, then removes the JAR.
+# It never calls setConfigValue_native and never changes picture settings.
 
-$ErrorActionPreference = "Stop"
+$ErrorActionPreference = "Continue"
 $ProgressPreference = "SilentlyContinue"
 
 function Add-Report([string]$Text) {
-    $script:Report.Add($Text)
+    [void]$script:Report.Add($Text)
 }
 
 function Add-Section([string]$Name) {
@@ -31,11 +31,13 @@ function Read-TV([string]$Name, [string]$Command) {
     Add-Section $Name
     Add-Report ("READ ONLY: adb shell " + $Command)
     Write-Host ("[READ] " + $Name) -ForegroundColor Cyan
+
     $lines = @(& $script:Adb -s $script:Serial shell $Command 2>&1)
-    $code = $LASTEXITCODE
+    $exitCode = $LASTEXITCODE
+
     if ($lines.Count -eq 0) { Add-Report "[NO OUTPUT]" }
     foreach ($line in $lines) { Add-Report ([string]$line) }
-    if ($code -ne 0) { Add-Report ("[EXIT CODE: " + $code + "]") }
+    if ($exitCode -ne 0) { Add-Report ("[EXIT CODE: " + $exitCode + "]") }
 }
 
 function Get-PrintableStrings([string]$Path) {
@@ -46,7 +48,7 @@ function Get-PrintableStrings([string]$Path) {
     foreach ($encoding in @([Text.Encoding]::ASCII, [Text.Encoding]::Unicode)) {
         $text = $encoding.GetString($bytes)
         foreach ($match in [regex]::Matches($text, '[\x20-\x7E]{5,}')) {
-            if ($seen.Add($match.Value)) { $found.Add($match.Value) }
+            if ($seen.Add($match.Value)) { [void]$found.Add($match.Value) }
         }
         Remove-Variable text -ErrorAction SilentlyContinue
     }
@@ -64,12 +66,13 @@ function Pull-And-Scan([string]$RemotePath) {
 
     Add-Section ("PULL + LOCAL SCAN: " + $RemotePath)
     Write-Host ("[PULL] " + $RemotePath) -ForegroundColor Cyan
-    $pull = @(& $script:Adb -s $script:Serial pull $RemotePath $localPath 2>&1)
-    $exitCode = $LASTEXITCODE
-    foreach ($line in $pull) { Add-Report ([string]$line) }
 
-    if ($exitCode -ne 0 -or -not (Test-Path -LiteralPath $localPath)) {
-        Add-Report ("[PULL FAILED; EXIT CODE " + $exitCode + "]")
+    $pullLines = @(& $script:Adb -s $script:Serial pull $RemotePath $localPath 2>&1)
+    $pullExit = $LASTEXITCODE
+    foreach ($line in $pullLines) { Add-Report ([string]$line) }
+
+    if ($pullExit -ne 0 -or -not (Test-Path -LiteralPath $localPath)) {
+        Add-Report ("[PULL FAILED; EXIT CODE " + $pullExit + "]")
         return
     }
 
@@ -79,16 +82,16 @@ function Pull-And-Scan([string]$RemotePath) {
         return
     }
 
-    $hash = (Get-FileHash -LiteralPath $localPath -Algorithm SHA256).Hash
     Add-Report ("Local bytes: " + $item.Length)
-    Add-Report ("SHA256: " + $hash)
+    Add-Report ("SHA256: " + (Get-FileHash -LiteralPath $localPath -Algorithm SHA256).Hash)
 
     try {
         $strings = @(Get-PrintableStrings $localPath)
         Add-Report ("Unique printable strings: " + $strings.Count)
-        $pattern = '(?i)memc|mjc|motion|interpolat|judder|de.?blur|de.?judder|frc|ursa|tcon|picture.?mode|tvnative|tvsettings|mtktvfapi|mktvfapi|mtktvfactory|MtkTvFApiDispExtFrcDeviceInfo|g_video__vid_mjc_effect|tv_picture_advance_video_mjc_effect|MApi_XC_.*FRC|MDrv_.*MEMC|HSE|MemcLevel|MemcConfg|getConfigValue_native|getMinMaxConfigValue_native'
+        $pattern = '(?i)memc|mjc|motion|interpolat|judder|de.?blur|de.?judder|frc|ursa|tcon|picture.?mode|tvnative|tvsettings|mtktvfapi|mtktvfactory|MtkTvFApiDispExtFrcDeviceInfo|g_video__vid_mjc_effect|tv_picture_advance_video_mjc_effect|MApi_XC_.*FRC|MDrv_.*MEMC|HSE|MemcLevel|MemcConfg|getConfigValue_native|getMinMaxConfigValue_native'
         $hits = @($strings | Where-Object { $_ -match $pattern } | Select-Object -First 1500)
         Add-Report ("Relevant string matches: " + $hits.Count)
+
         if ($hits.Count -gt 0) {
             $matchFile = $localPath + ".matches.txt"
             $hits | Out-File -LiteralPath $matchFile -Encoding UTF8
@@ -104,7 +107,7 @@ function Pull-And-Scan([string]$RemotePath) {
 function Invoke-NativeGetterProbe([string[]]$DexPaths) {
     Add-Section "OPTIONAL TVNative READ-ONLY GETTER"
     if (-not $script:EnableNativeGetter) {
-        Add-Report "SKIPPED: pass -EnableNativeGetter to invoke the documented read-only getter probe."
+        Add-Report "SKIPPED: pass -EnableNativeGetter to invoke the getter-only probe."
         return
     }
 
@@ -112,11 +115,12 @@ function Invoke-NativeGetterProbe([string[]]$DexPaths) {
     if (-not $javac) { $javac = Get-Command javac -ErrorAction SilentlyContinue }
     $jarTool = Get-Command jar.exe -ErrorAction SilentlyContinue
     if (-not $jarTool) { $jarTool = Get-Command jar -ErrorAction SilentlyContinue }
+
     if (-not $javac -or -not $jarTool) {
         Add-Report "SKIPPED: JDK javac/jar not found on this PC. No TV file was pushed."
         return
     }
-    if ($DexPaths.Count -eq 0) {
+    if (-not $DexPaths -or $DexPaths.Count -eq 0) {
         Add-Report "SKIPPED: no candidate framework JAR/APK paths found on the TV."
         return
     }
@@ -136,13 +140,14 @@ public final class TeslaMJCReadOnlyProbe {
         return n.contains("frc") || n.contains("mjc") || n.contains("memc")
                 || n.contains("motion") || n.contains("picture") || n.contains("pq")
                 || n.contains("tcon") || n.contains("freerun")
-                || n.contains("getconfig") || n.contains("setconfig");
+                || n.contains("getconfig");
     }
 
     private static void inspectClass(ClassLoader loader, String name) {
         try {
             Class<?> type = loader.loadClass(name);
             line("CLASS_FOUND " + type.getName());
+
             for (Method method : type.getDeclaredMethods()) {
                 if (interesting(method.getName())) {
                     StringBuilder sig = new StringBuilder();
@@ -157,6 +162,7 @@ public final class TeslaMJCReadOnlyProbe {
                     line(sig.toString());
                 }
             }
+
             for (Class<?> nested : type.getDeclaredClasses()) {
                 if (interesting(nested.getSimpleName())) {
                     line("NESTED_CLASS " + nested.getName());
@@ -185,8 +191,7 @@ public final class TeslaMJCReadOnlyProbe {
                     args[0], args[1], ClassLoader.getSystemClassLoader());
             ClassLoader loader = (ClassLoader) loaderObject;
 
-            // Metadata inspection only: no getInstance(), HIDL transactions,
-            // setters, or display/PQ mutations are performed here.
+            // Metadata only: no getInstance(), HIDL transactions or setters.
             inspectClass(loader, "com.mediatek.twoworlds.factory.MtkTvFApiDisplay");
             inspectClass(loader, "com.mediatek.twoworlds.factory.common.MtkTvFApiDisplayTypes");
             inspectClass(loader, "com.mediatek.twoworlds.tv.TVNative");
@@ -231,33 +236,37 @@ public final class TeslaMJCReadOnlyProbe {
     }
 }
 '@
+
     $srcDir = Join-Path $script:OutputDirectory "native_probe_src"
     $classesDir = Join-Path $script:OutputDirectory "native_probe_classes"
     New-Item -ItemType Directory -Path $srcDir -Force | Out-Null
     New-Item -ItemType Directory -Path $classesDir -Force | Out-Null
+
     $srcPath = Join-Path $srcDir "TeslaMJCReadOnlyProbe.java"
     $jarPath = Join-Path $script:OutputDirectory "TeslaMJCReadOnlyProbe.jar"
     [IO.File]::WriteAllText($srcPath, $source, [Text.Encoding]::UTF8)
 
     & $javac.Source -source 8 -target 8 -d $classesDir $srcPath 2>&1 |
         ForEach-Object { Add-Report ([string]$_) }
-    if ($LASTEXITCODE -ne 0) {
+    $compileExit = $LASTEXITCODE
+    if ($compileExit -ne 0) {
         Add-Report "[SKIPPED: local Java probe compilation failed. No TV file was pushed.]"
         return
     }
 
     & $jarTool.Source cfe $jarPath TeslaMJCReadOnlyProbe -C $classesDir . 2>&1 |
         ForEach-Object { Add-Report ([string]$_) }
-    if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $jarPath)) {
+    $jarExit = $LASTEXITCODE
+    if ($jarExit -ne 0 -or -not (Test-Path -LiteralPath $jarPath)) {
         Add-Report "[SKIPPED: local JAR packaging failed. No TV file was pushed.]"
         return
     }
 
     $remoteJar = "/data/local/tmp/tesla_mjc_readonly_probe.jar"
-    $push = @(& $script:Adb -s $script:Serial push $jarPath $remoteJar 2>&1)
-    $pushCode = $LASTEXITCODE
-    foreach ($line in $push) { Add-Report ([string]$line) }
-    if ($pushCode -ne 0) {
+    $pushLines = @(& $script:Adb -s $script:Serial push $jarPath $remoteJar 2>&1)
+    $pushExit = $LASTEXITCODE
+    foreach ($line in $pushLines) { Add-Report ([string]$line) }
+    if ($pushExit -ne 0) {
         Add-Report "[NATIVE GETTER SKIPPED: temporary JAR push failed.]"
         return
     }
@@ -266,12 +275,12 @@ public final class TeslaMJCReadOnlyProbe {
     $libPath = "/vendor/lib:/vendor/lib/hw:/system/lib:/system/lib/hw:/system_ext/lib:/system_ext/lib/hw:/product/lib"
     $remoteCommand = "CLASSPATH=$remoteJar app_process /system/bin TeslaMJCReadOnlyProbe '$dexPath' '$libPath'"
 
-    Add-Report "The temporary helper invokes only getConfigValue_native/getMinMaxConfigValue_native."
-    Add-Report "No setConfigValue_native or HIDL/Utopia setter is present in the helper."
+    Add-Report "The temporary helper reflects method signatures and invokes only TVNative getters."
+    Add-Report "It does not call setConfigValue_native, any HIDL setter or any Utopia command."
     $result = @(& $script:Adb -s $script:Serial shell $remoteCommand 2>&1)
-    $runCode = $LASTEXITCODE
+    $runExit = $LASTEXITCODE
     foreach ($line in $result) { Add-Report ([string]$line) }
-    if ($runCode -ne 0) { Add-Report ("[APP_PROCESS EXIT CODE " + $runCode + "]") }
+    if ($runExit -ne 0) { Add-Report ("[APP_PROCESS EXIT CODE " + $runExit + "]") }
 
     & $script:Adb -s $script:Serial shell "rm -f $remoteJar" 2>&1 |
         ForEach-Object { Add-Report ([string]$_) }
@@ -281,6 +290,7 @@ public final class TeslaMJCReadOnlyProbe {
 try {
     $script:OutputDirectory = Join-Path $PSScriptRoot ("TESLA_MJC_NATIVE_AUDIT_" + (Get-Date -Format "yyyyMMdd_HHmmss"))
     New-Item -ItemType Directory -Path $script:OutputDirectory -Force | Out-Null
+
     $script:BinaryDir = Join-Path $script:OutputDirectory "pulled_vendor_files"
     New-Item -ItemType Directory -Path $script:BinaryDir -Force | Out-Null
     $script:Report = New-Object 'System.Collections.Generic.List[string]'
@@ -312,6 +322,7 @@ try {
     $fingerprint = (& $script:Adb -s $Serial shell getprop ro.build.fingerprint 2>&1 | Out-String).Trim()
     $device = (& $script:Adb -s $Serial shell getprop ro.product.device 2>&1 | Out-String).Trim()
     $model = (& $script:Adb -s $Serial shell getprop ro.product.model 2>&1 | Out-String).Trim()
+
     if (($device -ne "SW4H") -and ($fingerprint -notmatch "Tesla/SW4H_Tesla|SW4H_Tesla") -and ($model -notmatch "S906")) {
         throw "Устройство не опознано как TESLA S906/SW4H. Сбор остановлен."
     }
@@ -332,7 +343,7 @@ try {
     Read-TV "06. REGISTERED DISPLAY/FACTORY HIDL SERVICES" "lshal list 2>/dev/null | grep -Ei 'IMtkTvFApiDisplay|IMtkTvFApiDisplayTest|mtktvfactory|IMtkTvApi|mmdisp|MJC|MEMC|FRC'; service list 2>/dev/null | grep -Ei 'tv|display|factory|mstar|mediatek'"
     Read-TV "07. RUNNING OEM TV SERVICES" "ps -A | grep -Ei 'mtktv|factory|mmdisp|mtal|mtkrm|dtv_svc|livetv|tv.settings'"
     Read-TV "08. FACTORY FRC IMPLEMENTATION LIBRARY FILES" "ls -l /vendor/lib/vendor.mediatek.tv.mtktvfactory@1.0-imp.so /vendor/lib/vendor.mediatek.tv.mtktvfactory@1.0.so /vendor/lib/vendor.mediatek.tv.mtktvapi@1.0.so /vendor/lib/vendor.mediatek.tv.mtktvapi@1.0-cwrapper.so /vendor/lib/vendor.mediatek.tv.mtktvapicustom@1.0-impl.so /vendor/lib/vendor.mediatek.tv.mtktvapicustom@1.0.so /vendor/lib/libmmdisp.so /vendor/lib/mstar.hardware.mmdisp@1.0-impl.so /vendor/lib/libutopia.so 2>&1"
-    Read-TV "09. TV FRAMEWORK JAR/APK CANDIDATES" "find /system/framework /system_ext/framework /vendor/framework /system/priv-app /system_ext/priv-app /system/product/app /product/priv-app /vendor/app -type f 2>/dev/null | grep -Ei 'tv|mediatek|mstar|oceanus|factory|settings|middleware|mtk' | grep -Ei '\.(jar|apk) | head -80"
+    Read-TV "09. TV FRAMEWORK JAR/APK CANDIDATES" "find /system/framework /system/app /system_ext/framework /system_ext/app /vendor/framework /vendor/priv-app /system/priv-app /system_ext/priv-app /system/product/app /product/app /product/priv-app /vendor/app -type f 2>/dev/null | grep -Ei 'tv|mediatek|mstar|oceanus|factory|settings|middleware|mtk' | grep -Ei '\.(jar|apk)$' | head -80"
     Read-TV "10. MJC CONFIGURATION CONTEXT" "grep -n -B 8 -A 12 -i 'tv_picture_advanced_video_MJC' /vendor/etc/tv-settings-configs.xml; grep -inE 'MODULE_(XC|PQ|MVOP|VDEC_EX)' /vendor/etc/utopia.conf"
     Read-TV "11. FACTORY HIDL DECLARATION CONTEXT" "grep -RinE -B 3 -A 5 'mtktvfactory|IMtkTvFApiDisplay|IMtkTvFApiDisplayTest' /vendor/etc/vintf 2>/dev/null"
 
@@ -347,8 +358,13 @@ try {
         }
     }
 
-    $findLines = @(& $script:Adb -s $Serial shell "find /system/framework /system_ext/framework /vendor/framework /system/priv-app /system_ext/priv-app /system/product/app /product/priv-app /vendor/app -type f 2>/dev/null | grep -Ei 'tv|mediatek|mstar|oceanus|factory|settings|middleware|mtk' | grep -Ei '\\.(jar|apk)$' | head -80" 2>&1)
-    $frameworkCandidates = @($findLines | ForEach-Object { ([string]$_).Trim() } | Where-Object { $_ -match '^/' -and $_ -match '\.(jar|apk)$' })
+    $findCommand = "find /system/framework /system/app /system_ext/framework /system_ext/app /vendor/framework /vendor/priv-app /system/priv-app /system_ext/priv-app /system/product/app /product/app /product/priv-app /vendor/app -type f 2>/dev/null | grep -Ei 'tv|mediatek|mstar|oceanus|factory|settings|middleware|mtk' | grep -Ei '\.(jar|apk)$' | head -80"
+    $findLines = @(& $script:Adb -s $Serial shell $findCommand 2>&1)
+    $frameworkCandidates = @(
+        $findLines |
+        ForEach-Object { ([string]$_).Trim() } |
+        Where-Object { $_ -match '^/' -and $_ -match '\.(jar|apk)$' }
+    )
 
     $knownLibraries = @(
         "/vendor/lib/vendor.mediatek.tv.mtktvfactory@1.0-imp.so",
@@ -371,7 +387,7 @@ try {
     Invoke-NativeGetterProbe -DexPaths ($frameworkCandidates | Select-Object -Unique -First 40)
 
     Add-Section "INTERPRETATION / SAFETY"
-    Add-Report "The native helper, when explicitly enabled, reflects only getConfigValue_native and getMinMaxConfigValue_native."
+    Add-Report "The optional helper reflects method signatures and invokes only TVNative read-only getters."
     Add-Report "No setConfigValue_native, HIDL setter, Utopia command, ioctl, sysfs write, NVRAM write, or Factory Menu change is used."
     Add-Report "The FRC HIDL methods get_frc_device_info/get_frc_connect_status are inventoried but not invoked."
     Add-Report "A readable MJC key or native value is not proof that intermediate frames are being generated."
@@ -391,121 +407,10 @@ try {
 } catch {
     Write-Host ("AUDIT ERROR: " + $_.Exception.Message) -ForegroundColor Red
     if ($script:OutputDirectory -and (Test-Path -LiteralPath $script:OutputDirectory)) {
-        Add-Report ("FATAL: " + $_.Exception.Message)
-        $script:Report | Out-File (Join-Path $script:OutputDirectory "ERROR.txt") -Encoding UTF8
-    }
-    exit 1
-}
- | head -80"
-    Read-TV "10. MJC CONFIGURATION CONTEXT" "grep -n -B 8 -A 12 -i 'tv_picture_advanced_video_MJC' /vendor/etc/tv-settings-configs.xml; grep -inE 'MODULE_(XC|PQ|MVOP|VDEC_EX)' /vendor/etc/utopia.conf"
-    Read-TV "11. FACTORY HIDL DECLARATION CONTEXT" "grep -RinE -B 3 -A 5 'mtktvfactory|IMtkTvFApiDisplay|IMtkTvFApiDisplayTest' /vendor/etc/vintf 2>/dev/null"
-
-    $packageLines = @(& $script:Adb -s $Serial shell "pm list packages -f" 2>&1)
-    $packageCandidates = @()
-    foreach ($line in $packageLines) {
-        $s = [string]$line
-        if ($s -match '^package:(.+\.apk)=([A-Za-z0-9._]+)$') {
-            if ($Matches[2] -match '(?i)smartdevice\.factory|smartdevice\.livetv|mediatek\.tvinput|mediatek\.tv\.agent|android\.tv\.settings|mstar\.android\.tv|tianci\.localmedia|epopplayer') {
-                $packageCandidates += $Matches[1]
-            }
+        if ($script:Report) {
+            Add-Report ("FATAL: " + $_.Exception.Message)
+            $script:Report | Out-File (Join-Path $script:OutputDirectory "ERROR.txt") -Encoding UTF8
         }
-    }
-
-    $findLines = @(& $script:Adb -s $Serial shell "find /system/framework /system_ext/framework /vendor/framework /system/priv-app /system_ext/priv-app /system/product/app /product/priv-app /vendor/app -type f 2>/dev/null | grep -Ei 'tv|mediatek|mstar|oceanus|factory|settings|middleware|mtk' | grep -Ei '\.(jar|apk) | head -80" 2>&1)
-    $frameworkCandidates = @($findLines | ForEach-Object { ([string]$_).Trim() } | Where-Object { $_ -match '^/' -and $_ -match '\.(jar|apk)$' })
-
-    $knownLibraries = @(
-        "/vendor/lib/vendor.mediatek.tv.mtktvfactory@1.0-imp.so",
-        "/vendor/lib/vendor.mediatek.tv.mtktvfactory@1.0.so",
-        "/vendor/lib/vendor.mediatek.tv.mtktvapi@1.0.so",
-        "/vendor/lib/vendor.mediatek.tv.mtktvapi@1.0-cwrapper.so",
-        "/vendor/lib/vendor.mediatek.tv.mtktvapicustom@1.0-impl.so",
-        "/vendor/lib/vendor.mediatek.tv.mtktvapicustom@1.0.so",
-        "/vendor/lib/mstar.hardware.mmdisp@1.0-impl.so",
-        "/vendor/lib/mstar.hardware.mmdisp@1.0.so",
-        "/vendor/lib/libmmdisp.so",
-        "/vendor/lib/libutopia.so",
-        "/vendor/lib/libOMX.MStar.so"
-    )
-
-    foreach ($path in $knownLibraries) { Pull-And-Scan $path }
-    foreach ($path in ($packageCandidates | Select-Object -Unique)) { Pull-And-Scan $path }
-    foreach ($path in ($frameworkCandidates | Select-Object -Unique -First 40)) { Pull-And-Scan $path }
-
-    Invoke-NativeGetterProbe -DexPaths ($frameworkCandidates | Select-Object -Unique -First 40)
-
-    Add-Section "INTERPRETATION / SAFETY"
-    Add-Report "The native helper, when explicitly enabled, reflects only getConfigValue_native and getMinMaxConfigValue_native."
-    Add-Report "No setConfigValue_native, HIDL setter, Utopia command, ioctl, sysfs write, NVRAM write, or Factory Menu change is used."
-    Add-Report "The FRC HIDL methods get_frc_device_info/get_frc_connect_status are inventoried but not invoked."
-    Add-Report "A readable MJC key or native value is not proof that intermediate frames are being generated."
-    Add-Report "The service implementation library (*mtktvfactory*-imp.so) is pulled separately from the HIDL interface proxy."
-    Add-Report "Binary pull/scan failures are recorded individually; they are not interpreted as absence of a feature."
-
-    $reportPath = Join-Path $script:OutputDirectory "TESLA_MJC_NATIVE_BACKEND_AUDIT.txt"
-    $script:Report | Out-File -LiteralPath $reportPath -Encoding UTF8
-    $zipPath = $script:OutputDirectory + ".zip"
-    Compress-Archive -Path (Join-Path $script:OutputDirectory "*") -DestinationPath $zipPath -Force
-
-    Write-Host ""
-    Write-Host "AUDIT COMPLETE" -ForegroundColor Green
-    Write-Host ("Report: " + $reportPath)
-    Write-Host ("ZIP: " + $zipPath)
-    Write-Host "No picture settings or firmware were changed."
-} catch {
-    Write-Host ("AUDIT ERROR: " + $_.Exception.Message) -ForegroundColor Red
-    if ($script:OutputDirectory -and (Test-Path -LiteralPath $script:OutputDirectory)) {
-        Add-Report ("FATAL: " + $_.Exception.Message)
-        $script:Report | Out-File (Join-Path $script:OutputDirectory "ERROR.txt") -Encoding UTF8
-    }
-    exit 1
-}
- | head -80" 2>&1)
-    $frameworkCandidates = @($findLines | ForEach-Object { ([string]$_).Trim() } | Where-Object { $_ -match '^/' -and $_ -match '\.(jar|apk)$' })
-
-    $knownLibraries = @(
-        "/vendor/lib/vendor.mediatek.tv.mtktvfactory@1.0-imp.so",
-        "/vendor/lib/vendor.mediatek.tv.mtktvfactory@1.0.so",
-        "/vendor/lib/vendor.mediatek.tv.mtktvapi@1.0.so",
-        "/vendor/lib/vendor.mediatek.tv.mtktvapi@1.0-cwrapper.so",
-        "/vendor/lib/vendor.mediatek.tv.mtktvapicustom@1.0-impl.so",
-        "/vendor/lib/vendor.mediatek.tv.mtktvapicustom@1.0.so",
-        "/vendor/lib/mstar.hardware.mmdisp@1.0-impl.so",
-        "/vendor/lib/mstar.hardware.mmdisp@1.0.so",
-        "/vendor/lib/libmmdisp.so",
-        "/vendor/lib/libutopia.so",
-        "/vendor/lib/libOMX.MStar.so"
-    )
-
-    foreach ($path in $knownLibraries) { Pull-And-Scan $path }
-    foreach ($path in ($packageCandidates | Select-Object -Unique)) { Pull-And-Scan $path }
-    foreach ($path in ($frameworkCandidates | Select-Object -Unique -First 40)) { Pull-And-Scan $path }
-
-    Invoke-NativeGetterProbe -DexPaths ($frameworkCandidates | Select-Object -Unique -First 40)
-
-    Add-Section "INTERPRETATION / SAFETY"
-    Add-Report "The native helper, when explicitly enabled, reflects only getConfigValue_native and getMinMaxConfigValue_native."
-    Add-Report "No setConfigValue_native, HIDL setter, Utopia command, ioctl, sysfs write, NVRAM write, or Factory Menu change is used."
-    Add-Report "The FRC HIDL methods get_frc_device_info/get_frc_connect_status are inventoried but not invoked."
-    Add-Report "A readable MJC key or native value is not proof that intermediate frames are being generated."
-    Add-Report "The service implementation library (*mtktvfactory*-imp.so) is pulled separately from the HIDL interface proxy."
-    Add-Report "Binary pull/scan failures are recorded individually; they are not interpreted as absence of a feature."
-
-    $reportPath = Join-Path $script:OutputDirectory "TESLA_MJC_NATIVE_BACKEND_AUDIT.txt"
-    $script:Report | Out-File -LiteralPath $reportPath -Encoding UTF8
-    $zipPath = $script:OutputDirectory + ".zip"
-    Compress-Archive -Path (Join-Path $script:OutputDirectory "*") -DestinationPath $zipPath -Force
-
-    Write-Host ""
-    Write-Host "AUDIT COMPLETE" -ForegroundColor Green
-    Write-Host ("Report: " + $reportPath)
-    Write-Host ("ZIP: " + $zipPath)
-    Write-Host "No picture settings or firmware were changed."
-} catch {
-    Write-Host ("AUDIT ERROR: " + $_.Exception.Message) -ForegroundColor Red
-    if ($script:OutputDirectory -and (Test-Path -LiteralPath $script:OutputDirectory)) {
-        Add-Report ("FATAL: " + $_.Exception.Message)
-        $script:Report | Out-File (Join-Path $script:OutputDirectory "ERROR.txt") -Encoding UTF8
     }
     exit 1
 }

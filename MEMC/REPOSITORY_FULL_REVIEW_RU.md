@@ -155,3 +155,11 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\MEMC\collect_mjc_native_ba
 - `MEMC/REAL_MEMC_DECISION_RU.md` — текущие выводы о глобальной MEMC.
 - `MEMC/analyze_utopia_memc.py` — локальный статический анализатор libutopia.
 - `app/src/main/java/tv/memc/player/` — экспериментальный GPU player prototype.
+
+## 11. Дополнительное углубление открытого MediaTek/MStar BSP
+
+В публичном `TCLOpenSource/mt9221` (commit `098aa173622fa59a5531b9b01d8f9fc3b0e539f8`) проверен весь каталог `drivers/mstar2/hal/m7332` (220 tree entries) и связанный общий R2 driver. В M7332 `r2/mhal_r2.c` `MHal_FRC_R2_Enable/Disable` — no-op stubs `Chip not support`; общий `drivers/mstar2/drv/r2/Kconfig` задаёт `MSTAR_R2` и вложенный `MSTAR_FRC_R2` как `default n`. Если этот generic driver включить, он ожидает firmware partition `frc` (до 1 MiB), читает boot argument `FRC_R2_INFO` и вызывает HAL Enable/Disable. Но M7332 HAL не содержит запуска R2 core. На других вариантах SoC (`m7642`, `m7622`) аналогичный HAL уже выполняет реальные clock/register writes; их последовательности несовместимы с подтверждённым M7332 и не переносятся.
+
+В публичном BSP `drivers/mstar2/drv/xc/` представлен лишь Kconfig, а не исходниками XC/PQ driver; символ `MSTAR_FRC_SOFTWARE_TOGGLE` описан в Kconfig и имеет `default n`, но его handler implementation в этом дереве не найден. Это согласуется с фактическим закрытым модулем `kdrv_xc.ko` на TESLA: дальнейший MJC reverse engineering должен идти по реально извлечённому OEM бинарнику и TV middleware, а не писать новый driver по чужим регистрам.
+
+Официальная спецификация MediaTek для MT9602 указывает максимум 4K, аппаратное видео до 4K60 и `Max Refresh Rate 60Hz`; отдельная MEMC frame-interpolation возможность на странице не перечислена. Это усиливает отрицательные признаки, но не заменяет BOM/схему точной платы 9K53G/55G7A и не является абсолютно исчерпывающей спецификацией скрытых OEM блоков. Источник: https://www.mediatek.com/products/pentonic/mt9602.

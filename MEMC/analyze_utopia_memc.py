@@ -13,7 +13,14 @@ TARGETS = [
  "MDrv_XC_HSE_AdjustMEMCLevelWithHSE", "MDrv_SYS_GetMemcConfg",
  "_MDrv_SYS_GetMemcLevel", "HAL_SYS_GetMemcConfg", "HAL_SYS_GetMemcLevel",
  "MHal_FRC_IsSupportFRC_byEfuse", "MHal_SC_IsHSESupported",
- "MHal_SC_IsHSEEnabled", "MDrv_FRC_SetMemoryAddress"
+ "MHal_SC_IsHSEEnabled",
+ # Newly identified from the full 3.9 MB strings/symbol dump:
+ "MDrv_FRC_IsByPass_MEMC", "MDrv_FRC_ByPass_Enable", "MDrv_FRC_Init",
+ "MDrv_FRC_SetMemoryAddress", "MDrv_FRC_IPM_Init", "MDrv_FRC_OPM_Init",
+ "MDrv_FRC_UpdateMDE", "MDrv_PQ_GetDelayTimeByMemc",
+ "MDrv_PQ_SetFastPlaybyMemcDbg", "MDrv_PQ_ChangeMemConfigFor3D",
+ "MDrv_XC_MemControl_Switch_Method_By_Vcnt", "MDrv_PNL_Is_SupportFRC",
+ "MDrv_PNL_GetDefaultVfreq", "MDrv_XC_GetDelayTimeForFrc"
 ]
 PAT = re.compile(r"(MEMC|MJC|FRC|HSE|MOTION|FRAME.?RATE|UTOPIA|XC_|PQ)", re.I)
 

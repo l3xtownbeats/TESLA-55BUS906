@@ -196,3 +196,6 @@ Optional `-EnableNativeGetter` режим теперь пробует whitelist 
 ### Важное уточнение о singleton acquisition
 
 Для получения результата whitelist getter helper может вызвать static no-argument `getInstance()` только у перечисленных OEM классов. Это может создать singleton/открыть service connection, но не передаёт ему команду изменения изображения. После этого допускаются только no-argument методы из whitelist; методы с аргументами/callback и все `set*` пропускаются. Такая проверка не абсолютно пассивна на уровне процессов/IPC (она может установить соединение с TV service), но не выполняет picture/PQ writes.
+### 14. `MEMC LD run led` — не путать со штатным MJC effect API
+
+В 4PDA обсуждении Skyworth G2A найдено точное совпадение строки Factory Menu `MEMC LD run led`. Там пользователь #1128 сообщил, что изменение на On не увеличивало плавность и не открывало MEMC settings, а после power-off сбрасывалось. Указанная в том же thread платформа G2A — MT5891/Android 7–8, то есть не Tesla M7332/MT9602. Это не доказывает назначение пункта на Tesla, но делает небезопасным предположение, что это MEMC enable. В проекте этот элемент остаётся неизменяемым и отдельным от TV Settings MJC `g_video__vid_mjc_effect` / `EnumMemcLevel`.

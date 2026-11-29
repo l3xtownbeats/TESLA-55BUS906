@@ -858,3 +858,37 @@ void MHal_FRC_R2_Enable(U32 u32Addr)
 Ложные совпадения отделены: ACE/DNR motion — шумоподавление, MADi motion — motion-adaptive deinterlacing, HVD slow motion — codec trick-play, VDEC/FRC functions — frame timing/rate control. Ни одно из них нельзя автоматически считать MEMC.
 
 Полный разбор и список следующего статического анализа: [LIBUTOPIA_FULL_SYMBOL_REVIEW_RU.md](LIBUTOPIA_FULL_SYMBOL_REVIEW_RU.md). Анализатор расширен новыми symbol targets: [analyze_utopia_memc.py](analyze_utopia_memc.py).
+## 37. MJC UI и OEM PictureManager/Factory bridge подтверждены в установленных APK dumps (2026-11-29)
+
+Проверены полные printable-string dumps трёх файлов, сохранённых в корне репозитория:
+- `013_TvSettingsPlus.apk.matches.txt` — 6 105 393 байта;
+- `014_OceanusLiveTv.apk.matches.txt` — 16 185 988 байт;
+- `015_MtkTvInput.apk.matches.txt` — 1 150 725 байт.
+
+### 37.1. Штатный MJC settings fragment
+
+В TvSettingsPlus найдены `MJCActivity`, `MJCFragment`, `MJCActivity$SettingsFragment`, `MenuMjcDemoDialog`, preferences `AdvanceVideoMJCPref`, `AdvanceVideoMJCEffectPref`, `AdvanceVideoMJCDemoPref`, `AdvanceVideoMJCDemoPartitionPref`, resource files `partner_mjc.xml` и `partner_menu_mjc_demo.xml`. То есть MJC UI-код реально включён в эту сборку Settings. Его видимость на конкретной панели/board может быть ограничена runtime profile.
+
+### 37.2. Native config IDs
+
+Найдены идентификаторы `CFG_VIDEO_VID_MJC_DEMO`, `CFG_VIDEO_VID_MJC_DEMO_STATUS`, `CFG_VIDEO_VID_MJC_EFFECT`, `CFG_VIDEO_VID_MJC_FUNC`, `CFG_VIDEO_VID_MJC_MODE`, а также native keys `g_video__vid_mjc_demo`, `g_video__vid_mjc_effect`, `g_video__vid_mjc_func`, `g_video__vid_mjc_mode`, `g_video__vid_mjc_status`. Новая версия read-only collector запрашивает значения этих ключей через `TVNative` getter.
+
+### 37.3. OEM MEMC enum / FRC model / feature gate
+
+В APK strings присутствуют `E_MTK_FAPI_DISP_MEMC_LEVEL_OFF/LOW/MID/HIGH`, `EnumMemcLevel`, `E_MTK_FAPI_DISP_PICTURE_PARAM_TYPE_MEMC_LEVEL`, `MtkTvFApiDisplayWrapper`, callback `getFrcDeviceInfoCb`, `MtkTvFApiDispExtFrcDeviceInfo`, HIDL type `vendor.mediatek.tv.mtktvfactory.V1_0.MtkTvFApiDispExtFrcDeviceInfo`, `u32ExtFrcModel` и `E_MTK_FAPI_KEY_TYPE_SYS_BOARD_EXT_FRC_TYPE`.
+
+Это указывает на OEM API модель уровней MEMC и board/external-FRC feature identification. В строках также найдены `MJC_EXT_TYPE== 6`, `getFrcflag`, `getFrcflag_native`, `getIsFrcEnable`, `hasMemc`, `getFrcConnectStatus`, `getFrcDeviceInfo`. Смысл точного `MJC_EXT_TYPE` числового значения пока не установлен; текст `== 6` фиксируется как diagnostic string, не как доказанный ID или enum mapping.
+
+### 37.4. Oceanus PictureManager MJC API
+
+В OceanusLiveTv присутствуют `TLOceanus.Tv.Service.PictureManager.PictureManager`, enum types `EN_MEMC_EFFECT_MODE` (`OFF`, `LOW`, `MIDDLE`, `HIGH`, `INVALID`) и `EN_MEMC_DEMO_PARTITION` (`NORMAL`, `DEBLUR_ONLY`, `FILE_ONLY`, `INVALID`), методы `getMemcEffectMode`, `setMemcEffect`, `getMemcDemoPartition`, `setMemcDemoPartition`, `getCurrentMemcEffect`, `getCurrentMemcDemoPartitionMode`, а также `transToMtkMemcEffectMode` / `transToSkyMemcEffectMode` и соответствующий demo partition mapping.
+
+Это означает, что middleware содержит vendor-mapping MTK ↔ Skyworth для MJC. Но strings dump не раскрывает bodies/signatures/call sites и не доказывает, что API реально возвращает поддержку или что setters работают на конкретной Tesla. `setMemcEffect`/`setMemcDemoPartition` остаются изменяющими методами — не вызывать до подтверждения capability и ABI.
+
+### 37.5. Новый helper в collector
+
+`collect_mjc_native_backend_audit.ps1 -EnableNativeGetter` теперь делает metadata inspection классов `MtkTvFApiDisplay`, `MtkTvFApiDisplayWrapper`, `EnumMemcLevel`, `MtkTvFApiDispExtFrcDeviceInfo`, `MJCActivity`, `MJCFragment`, `MJCActivity$SettingsFragment`, `MenuMjcDemoDialog`, Oceanus `PictureManager` и его два enums, а также `TVNative`. Он печатает signatures методов и имена relevant fields/enum constants без создания display wrapper instance и без вызова MJC/FRC методов. Затем он вызывает только `TVNative.getConfigValue_native` / `getMinMaxConfigValue_native` для MJC/dejudder keys.
+
+Встроенный Java helper повторно проверен локально: `javac -source 8 -target 8` успешно собрал класс, а `jar` сформировал исполняемый helper JAR. PowerShell script и runtime на Tesla ещё не выполнялись; classpath/SELinux/TVNative availability остаются непроверенными.
+
+Подробный разбор: [INSTALLED_MJC_UI_AND_FACTORY_BRIDGE_RU.md](INSTALLED_MJC_UI_AND_FACTORY_BRIDGE_RU.md).

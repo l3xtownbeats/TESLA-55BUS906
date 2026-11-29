@@ -78,7 +78,7 @@
     "do_not_run_4k_software_interpolation_in_background": true,
     "do_not_affect_ram_cleaner": true
   },
-  "implementation_status": "global_memc_not_supported_by_confirmed_board_specification",
+  "implementation_status": "mjc_preference_and_frc_query_interface_found; hardware_frame_interpolation_and_enable_setter_unverified",
   "evidence": {
     "related_g7a_service_spec": {
       "chassis": "9K54B-55G7A",
@@ -103,6 +103,36 @@
       "interface": "51-pin V-by-One input; datasheet block diagram describes integrated V-by-One Rx and CEDS Tx",
       "memc_feature_specified": false,
       "note": "The optical table includes a 120Hz measurement condition, but the specification does not document a motion-estimation/interpolation engine or user-controllable MEMC mode. Panelook's separate embedded-MEMC entry remains unverified against the BOE spec."
+    },
+    "mjc_native_mapping_external_reference": {
+      "android_settings_key": "tv_picture_advance_video_mjc_effect",
+      "native_config_key_candidate": "g_video__vid_mjc_effect",
+      "reference_api": "com.mediatek.twoworlds.tv.TVNative.getConfigValue_native(-1, key)",
+      "reference_range_api": "getMinMaxConfigValue_native(0/1, key)",
+      "reference_platform": "Different MediaTek TV project; not the TESLA S906 firmware",
+      "verified_on_tesla": false,
+      "tesla_settings_key_observed_value": 0,
+      "read_only_native_probe_added": true
+    },
+    "factory_frc_query_api": {
+      "interface": "vendor.mediatek.tv.mtktvfactory@1.0::IMtkTvFApiDisplay/default",
+      "methods": [
+        "get_frc_device_info",
+        "get_frc_connect_status"
+      ],
+      "result_type_for_device_info": "MtkTvFApiDispExtFrcDeviceInfo",
+      "proxy_symbols_observed": true,
+      "service_registered_on_tesla": true,
+      "implementation_library": "/vendor/lib/vendor.mediatek.tv.mtktvfactory@1.0-imp.so",
+      "implementation_library_analyzed": false,
+      "runtime_methods_called": false,
+      "external_frc_device_detected": null,
+      "proven_memc_interpolation": false
+    },
+    "frc_r2_m7332_open_bsp": {
+      "result": "MHal_FRC_R2_Enable/Disable are stubs that report Chip not support",
+      "applies_to_specific_m7332_frc_r2_route": true,
+      "excludes_all_possible_mjc_paths": false
     }
   },
   "global_requirement": {

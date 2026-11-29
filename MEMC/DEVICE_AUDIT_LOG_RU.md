@@ -733,3 +733,50 @@ void MHal_FRC_R2_Enable(U32 u32Addr)
 4. полю, которое блокируется по chassis/panel/project ID или отсутствию аппаратного feature flag.
 
 Нельзя пока заявлять, что строка является переключателем frame interpolation. Нужна идентификация страницы меню, соседних пунктов и реального setter/backend в штатных APK/HAL. До установления этого не менять NVRAM/PQ data, service menu values, sysfs, vendor properties или регистры. Следующая безопасная точка исследования — targeted MJC probe и анализ локально извлечённых строк/метаданных; после этого можно выяснить, где и почему UI блокирует пункт.
+
+
+---
+
+## 33. Результаты адресного MJC/XC/PQ probe на TESLA S906 (2026-11-29)
+
+Файл-источник: `MEMC/MJC_PROBE_COMPACT.txt`, получен с устройства SW4H / M7332.
+
+### Подтверждено дампом
+
+1. В Android Settings database присутствуют:
+   - `tv_picture_advance_video_mjc_effect=0`
+   - `tv_picture_video_mjc_demo_partition=0`
+
+   Это реальные сохранённые ключи MJC-related Settings. Значение `mjc_effect=0` означает, что в базе сейчас сохранён ноль. Пока не доказано, что этот ключ управляет физическим MEMC engine, что его можно изменить штатным UI на этой модели или что значение не используется только как настройка эффекта/демо.
+
+2. В `/vendor/etc/tv-settings-configs.xml` найдены ключ `tv_picture_advanced_video_MJC` (строка 97) и элемент `<pref>MJC</pref>` (строка 386). Это подтверждает наличие MJC preference/config entry, но не доказывает активную интерполяцию или доступность пункта для текущего customer/project profile.
+
+3. В HIDL/VINTF обнаружены общие интерфейсы:
+   - `IMtkTvApiConfig`
+   - `IMtkTvFApiDisplay`
+   - `IMtkTvFApiDisplayTest`
+   - `IMtkTvApiCustom`
+   - `IMmDisp`
+
+   Процессы `mstar.hardware.mmdisp@1.0-service`, `vendor.mediatek.tv.mtktvapi@1.0-service` и `vendor.mediatek.tv.mtktvfactory@1.0-service` активны. Отдельный MJC/MEMC HAL в списке не показан. `IMtkTvFApiDisplayTest` — обоснованное направление для исследования сервисного пункта, но название интерфейса не раскрывает смысл команды `MEMC LD LED run`.
+
+4. Инвентаризация обнаружила `/vendor/lib/modules/kdrv_xc.ko`. Его получение через `adb pull` не удалось по всем проверенным путям. Следовательно, модуль существует по крайней мере в файловой инвентаризации, но его бинарное содержимое пока не исследовано. Не записывать это как отсутствие XC-драйвера.
+
+5. В строках `libutopia.so` присутствуют экспортированные API семейства `MApi_XC_ACE_*`, в том числе `MApi_XC_ACE_DNR_GetMotion`, `MApi_XC_ACE_DNR_Init_Motion`, `MApi_XC_ACE_SendPQCmd` и `MApi_XC_ACE_ReadPQCmdValue`. Первые относятся к ACE/DNR motion/noise-reduction обработке; generic PQ command APIs не являются доказанным MEMC setter. Не вызывать их с неизвестными аргументами.
+
+### Что пока не установлено
+
+- Нет доказанного вызова, который включает motion-estimation / motion-compensation блок.
+- Не установлено, что `tv_picture_advance_video_mjc_effect` непосредственно связан с Factory Menu строкой.
+- Не установлено, означает ли `LD` local dimming, и является ли `run led` тестовой командой/LED-статусом, а не MEMC enable.
+- Краткий файл `MJC_PROBE_COMPACT.txt` содержит только первые 300 совпадающих строк отчёта; его широкий фильтр преимущественно вывел XC/ACE символы из Utopia. Отсутствие MEMC-строк в этом ограниченном фрагменте не является отрицательным доказательством по всем APK/библиотекам.
+- Четыре попытки `adb pull` для `kdrv_xc.ko`/`kdrv_alg.ko` завершились ошибкой; причина (путь, права или SELinux) не подтверждена stderr-анализом.
+
+### Следующий безопасный этап
+
+1. Сопоставить `tv_picture_advance_video_mjc_effect` и `tv_picture_video_mjc_demo_partition` с ресурсами/обработчиками штатного `TvSettingsPlus.apk` и TV Factory API; только читать ресурсы, strings, package metadata и интерфейсные декларации.
+2. Выяснить имена и сигнатуры доступных методов `IMtkTvFApiDisplayTest` и `IMtkTvFApiDisplay` по установленным vendor interface declarations / соответствующим библиотекам. Не вызывать неизвестные методы и не посылать PQ COM-команды.
+3. Отдельно идентифицировать страницу Factory Menu, сфотографировав всю страницу с пунктом `MEMC LD LED run OFF` и соседними строками.
+4. До появления документированного setter и подтверждённого назначения пункта не менять Android settings, system properties, Factory values, sysfs, PQ/NVRAM или регистры.
+
+**Текущий вывод:** прошивка содержит MJC-related preference keys и общий заводской DisplayTest API. Это более конкретная зацепка для поиска обработчика, чем ранее имевшиеся общие признаки XC/PQ, но аппаратный MEMC backend и безопасный setter пока не подтверждены.

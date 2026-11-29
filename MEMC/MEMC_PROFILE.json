@@ -280,7 +280,24 @@
       "capability_gate_result": null,
       "setter_invoked": false,
       "frame_interpolation_runtime_verified": false,
-      "note": "These are symbols/resources present in saved APK dumps. Method bodies, runtime visibility and capability results still require on-TV reflection/query."
+      "note": "These are symbols/resources present in saved APK dumps. Method bodies, runtime visibility and capability results still require on-TV reflection/query.",
+      "additional_capability_gate_candidates": [
+        "isSupportMJC",
+        "DispoutConfig.m_u32SupportExtFrcType",
+        "E_MTK_FAPI_KEY_TYPE_SYS_BOARD_EXT_FRC_TYPE",
+        "APP_CFG_CUST_CMD_VID_MJC_EFFECT_MMD",
+        "APP_CFG_CUST_CMD_VID_MJC_MODE_MMD",
+        "APP_CFG_CUST_CMD_VID_MJC_DEMO_MMD"
+      ],
+      "additional_ui_resources": [
+        "mjc_left",
+        "mjc_mid",
+        "mjc_right",
+        "partner_mjc_all.png",
+        "partner_mjc_demo.png",
+        "partner_mjc_on_off.png"
+      ],
+      "dispout_config_metadata_reflection_added": true
     }
   },
   "global_requirement": {

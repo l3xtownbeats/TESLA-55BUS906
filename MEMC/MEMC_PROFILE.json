@@ -130,8 +130,41 @@
       "proven_memc_interpolation": false
     },
     "frc_r2_m7332_open_bsp": {
-      "result": "MHal_FRC_R2_Enable/Disable are stubs that report Chip not support",
-      "applies_to_specific_m7332_frc_r2_route": true,
+      "source_repository": "TCLOpenSource/mt9221",
+      "source_commit": "098aa173622fa59a5531b9b01d8f9fc3b0e539f8",
+      "generic_kconfig": {
+        "MSTAR_R2_default": "n",
+        "MSTAR_FRC_R2_default": "n",
+        "note": "These are defaults in the public BSP. The exact private TESLA kernel .config was not recovered."
+      },
+      "generic_driver": {
+        "source": "drivers/mstar2/drv/r2/mdrv_r2.c",
+        "firmware_partition": "frc",
+        "firmware_copy_buffer_bytes": 1048576,
+        "boot_parameter": "FRC_R2_INFO",
+        "behavior": "Can stage the FRC-R2 firmware partition and call the SoC HAL if the feature is configured."
+      },
+      "m7332_hal": {
+        "source": "drivers/mstar2/hal/m7332/r2/mhal_r2.c",
+        "enable_disable": "No-op stubs printing Chip not support",
+        "real_register_start_stop": false
+      },
+      "comparison": {
+        "functional_hal_examples": [
+          "m7642/r2/mhal_r2.c",
+          "m7622/r2/mhal_r2.c"
+        ],
+        "transferable_to_m7332": false
+      },
+      "xc_source_gap": {
+        "directory": "drivers/mstar2/drv/xc/",
+        "public_bsp_contents": [
+          "Kconfig"
+        ],
+        "implementation_source_found": false,
+        "note": "The TESLA firmware has a prebuilt proprietary kdrv_xc.ko; it is not the same thing as source availability in the public kernel tree."
+      },
+      "excludes_only_r2_path": true,
       "excludes_all_possible_mjc_paths": false
     }
   },

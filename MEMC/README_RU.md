@@ -41,3 +41,6 @@ Android-приложение не может добавить полноценн
 - [Глубокий read-only аудит MediaTek HIDL / vendor PQ / MStar M7332](collect_m7332_deep_audit.ps1)
 - [Инструкция глубокого аудита и анализа результатов](PROBE_RESULTS_GUIDE_RU.md)
 - [Новое исследование MediaTek FRC HIDL: get_frc_device_info / get_frc_connect_status](FRC_HIDL_BACKEND_DISCOVERY_RU.md)
+
+- [Полный обзор репозитория и состояния MEMC, включая экспериментальный GLES-плеер](REPOSITORY_FULL_REVIEW_RU.md)
+- [Новый адресный сборщик MJC native backend / Factory implementation (read-only)](collect_mjc_native_backend_audit.ps1)

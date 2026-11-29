@@ -6,7 +6,7 @@
 
 ## Текущий вердикт
 
-На подтверждённой конфигурации TESLA 55S906BUS **пока нет подтверждённого рабочего MEMC backend или OEM API**. По сервисным идентификаторам прослеживается сильная связь с платформой SKYWORTH, а у отдельных open-cell вариантов RDL550WY есть запись об Embedded MEMC Circuit. Это открывает дополнительное направление проверки, но не подтверждает установленную конфигурацию TESLA. Обычное APK/ADB не может добавить глобальную MEMC программно. Для Xbox нужен доступ к физическому HDMI-видеотракту до вывода на панель; обычное Android-приложение не видит и не обрабатывает этот сигнал.
+На подтверждённой конфигурации TESLA 55S906BUS **пока не подтверждены работающий motion-estimation/motion-compensation backend и setter, который включает кадровую интерполяцию**. В последующем анализе найден общий OEM-интерфейс MediaTek `IMtkTvFApiDisplay` с read-only FRC-запросами `get_frc_device_info` и `get_frc_connect_status`. Это означает, что FRC query API в прошивочном стеке есть, но не доказывает наличие или подключение MEMC-процессора: тип `MtkTvFApiDispExtFrcDeviceInfo` по имени может относиться к внешнему FRC-устройству, а реализация `...mtktvfactory@1.0-imp.so` и ответы методов ещё не исследованы. Также найдено внешнее MTK middleware-сопоставление Android key `tv_picture_advance_video_mjc_effect` → native key `g_video__vid_mjc_effect`; на конкретной Tesla native getter ещё не проверен. По сервисным идентификаторам прослеживается сильная связь с платформой SKYWORTH, но это не подтверждает MEMC в точной ревизии TESLA. Обычное APK/ADB не может добавить глобальную MEMC программно. Для Xbox нужен доступ к физическому HDMI-видеотракту до вывода на панель; обычное Android-приложение не видит и не обрабатывает этот сигнал.
 
 В сервисной документации родственного проекта Skyworth 9K54B-55G7A / MT9602_G7A указано прямо: пункт 2.12 — **MEMC No**. Это очень близкая платформа (MT9602, G7A, 55", Cortex-A53, Mali-G52, 2GB, рынок South America), но не точная ревизия: телевизор пользователя обозначен 9K53G/55G7A. Поэтому это сильное указание, а не окончательное доказательство для каждой ревизии 9K53G.
 
@@ -137,3 +137,18 @@ Panelook для HV550QUB-F70 Rev2.0 действительно показыва�
 - BOE HV550QUB-F70 Product Specification Rev.P2 (копия спецификации производителя): https://www.scribd.com/document/717737452/HV550QUB-F70-Product-Spec-P2-20200521-1666592586-pdf
 - SKYWORTH 9K54B-55G7A service manual (пункты 2.12 MEMC No; 6.1.2/6.1.3 panel model/supplier; 6.1.4 T-CON): https://www.scribd.com/document/782358819/Manual-Service-9K54B-2
 - Panelook HV550QUB-F70 Rev2.0 (вторичная запись, с оговоркой об точности): https://www.panelook.com/HV550QUB-F70_Rev2.0_BOE_55_CELL_parameter_71451.html
+
+
+## Дополнение 2026-11-29: найден FRC query interface и MJC native key mapping
+
+В строковом/символьном списке `vendor.mediatek.tv.mtktvfactory@1.0.so` найдены методы `IMtkTvFApiDisplay`:
+- `get_frc_device_info()` с типом результата `MtkTvFApiDispExtFrcDeviceInfo`;
+- `get_frc_connect_status()`.
+
+На телевизоре зарегистрирован `IMtkTvFApiDisplay/default` и запущена служба `vendor.mediatek.tv.mtktvfactory@1.0-service`. Но найденная библиотека является HIDL interface/proxy layer; фактическая реализация `/vendor/lib/vendor.mediatek.tv.mtktvfactory@1.0-imp.so` до сих пор не анализировалась, а ответы методов на конкретном экземпляре неизвестны. Вызовов этих методов в рамках аудита не было.
+
+В независимой реализации другого MediaTek TV middleware Android ключ `tv_picture_advance_video_mjc_effect` связан с native config key `g_video__vid_mjc_effect`; там же используется read-only `TVNative.getConfigValue_native(-1, key)` и `getMinMaxConfigValue_native(0/1, key)`. Это полезный ABI-кандидат для проверки Tesla, но не готовая команда записи: другой проект использует другую конфигурацию телевизора. Добавлен отдельный сборщик `collect_mjc_native_backend_audit.ps1`; его дополнительный режим вызывает только native getters, без setter. Требуется сначала проверить, присутствует ли класс `com.mediatek.twoworlds.tv.TVNative` и совпадает ли его ABI в TESLA firmware.
+
+**Обновлённый статус:** OEM FRC-query interface и MJC native-key mapping обнаружены; hardware MEMC, внешний FRC device, результат read-only query и setter кадровой интерполяции по-прежнему не подтверждены. Ничего в настройках или регистровом пространстве телевизора не изменялось.
+
+Полный обзор: [REPOSITORY_FULL_REVIEW_RU.md](REPOSITORY_FULL_REVIEW_RU.md).

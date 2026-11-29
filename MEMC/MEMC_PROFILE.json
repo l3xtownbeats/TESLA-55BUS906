@@ -24,7 +24,7 @@
   },
   "feature": "MEMC",
   "requested_scope": "global_display_pipeline",
-  "status": "not_implemented_hardware_capability_unconfirmed",
+  "status": "mjc_ui_and_control_api_present; hardware_frame_interpolation_unconfirmed",
   "effective_now": false,
   "facts": {
     "tesla_spec_lists_memc": false,
@@ -37,7 +37,13 @@
       "action": "do_not_change"
     },
     "android_media_quality_framework_minimum": "Android 16",
-    "current_android_api": 29
+    "current_android_api": 29,
+    "mjc_settings_ui_present_in_installed_apks": true,
+    "mjc_native_api_symbols_present": true,
+    "frc_capability_gate_runtime_result_known": false,
+    "hardware_memc_frame_interpolation_confirmed": false,
+    "factory_menu_MEMC_LD_run_led_verified_as_frame_interpolation_control": false,
+    "factory_menu_MEMC_LD_run_led_action": "leave_unchanged; analogous Skyworth G2A owner report says toggling On had no visible MEMC effect and reverted after power off; different SoC/platform"
   },
   "ui": {
     "memc": {

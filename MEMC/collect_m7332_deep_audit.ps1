@@ -1,4 +1,4 @@
-param(
+﻿param(
     [string]$Serial,
     [string]$OutputDirectory
 )
@@ -63,29 +63,14 @@ function Pull-And-Scan([string]$RemotePath) {
     $localPath = Join-Path $script:BinaryDir $safeLeaf
     Add-Section ("LOCAL STRING SCAN: " + $RemotePath)
 
-    $stdoutPath = $localPath + ".adb.stdout.txt"
-    $stderrPath = $localPath + ".adb.stderr.txt"
-
     try {
-        # Capture adb stdout/stderr as files so PowerShell 5 does not
-        # misclassify successful adb transfer progress on stderr as an error.
-        $argumentLine = '-s "{0}" pull "{1}" "{2}"' -f $script:Serial, $RemotePath, $localPath
-        $proc = Start-Process -FilePath $script:Adb -ArgumentList $argumentLine -Wait -PassThru -NoNewWindow -RedirectStandardOutput $stdoutPath -RedirectStandardError $stderrPath
-        $code = $proc.ExitCode
-
-        if (Test-Path -LiteralPath $stdoutPath) {
-            foreach ($line in Get-Content -LiteralPath $stdoutPath) {
-                $script:Report.Add("ADB stdout: " + (Redact-Text ([string]$line) $script:Serial))
-            }
-        }
-        if (Test-Path -LiteralPath $stderrPath) {
-            foreach ($line in Get-Content -LiteralPath $stderrPath) {
-                $script:Report.Add("ADB stderr: " + (Redact-Text ([string]$line) $script:Serial))
-            }
-        }
-
+        $pull = @(& $script:Adb -s $script:Serial pull $RemotePath $localPath 2>&1)
+        $code = $LASTEXITCODE
         if ($code -ne 0 -or -not (Test-Path -LiteralPath $localPath)) {
-            $script:Report.Add("[PULL FAILED OR FILE NOT PRESENT; EXIT CODE $code]")
+            foreach ($line in $pull) {
+                $script:Report.Add((Redact-Text ([string]$line) $script:Serial))
+            }
+            $script:Report.Add("[PULL FAILED OR FILE NOT READABLE; EXIT CODE $code]")
             return
         }
 
@@ -96,8 +81,8 @@ function Pull-And-Scan([string]$RemotePath) {
 
         $strings = @(Get-PrintableStrings $localPath)
         $script:Report.Add("Unique printable strings: $($strings.Count)")
-        $pattern = '(?i)memc|motion|interpolat|frame.?rate|de.?judder|de.?blur|smooth|mapi|pq|picture.?quality|scaler|video.?engine|vdec|display.?engine|gflip|utopia|film.?mode|cadence|motion.?vector|mv_|xc_|sharp|noise.?reduc|super.?res|mjc'
-        $hits = @($strings | Where-Object { $_ -match $pattern } | Select-Object -First 400)
+        $pattern = '(?i)memc|motion|interpolat|frame.?rate|de.?judder|de.?blur|smooth|mapi|pq|picture.?quality|scaler|video.?engine|vdec|display.?engine|gflip|utopia|film.?mode|cadence|motion.?vector|mv_|xc_|sharp|noise.?reduc|super.?res'
+        $hits = @($strings | Where-Object { $_ -match $pattern } | Select-Object -First 250)
         $script:Report.Add("Keyword matches: $($hits.Count)")
         if ($hits.Count -gt 0) {
             foreach ($hit in $hits) {

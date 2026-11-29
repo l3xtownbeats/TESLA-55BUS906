@@ -1,4 +1,4 @@
-param(
+﻿param(
     [string]$Serial = "192.168.1.102:5555",
     [string]$OutputDirectory
 )

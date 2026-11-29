@@ -166,6 +166,39 @@
       },
       "excludes_only_r2_path": true,
       "excludes_all_possible_mjc_paths": false
+    },
+    "libutopia_memc_symbol_review": {
+      "source": "MEMC/001_libutopia.so.matches.txt",
+      "blob_sha": "208d67a03c19ce234973a2526c41f81887266ab3",
+      "dump_size_bytes": 3935437,
+      "new_symbols": [
+        "MDrv_FRC_IsByPass_MEMC",
+        "MDrv_FRC_ByPass_Enable",
+        "MDrv_FRC_Init",
+        "MDrv_FRC_IPM_Init",
+        "MDrv_FRC_OPM_Init",
+        "MDrv_FRC_SetMemoryAddress",
+        "MDrv_FRC_UpdateMDE",
+        "MDrv_PQ_GetDelayTimeByMemc",
+        "MDrv_PQ_SetFastPlaybyMemcDbg",
+        "MDrv_PNL_Is_SupportFRC",
+        "MDrv_PQ_ChangeMemConfigFor3D"
+      ],
+      "new_strings": [
+        "MEMC_FIRSTFRAMEOUT",
+        "MemcPerFrame",
+        "pFRCInfo->u32FRC_MEMC_MemAddr",
+        "pFRCInfo->u32FRC_MEMC_Memsize",
+        "XC_PQ_FRC_MEMC_BYPASS_RW_DIFF_COUNT"
+      ],
+      "interpretation": "Common libutopia has MEMC-aware FRC/PQ delay, buffer and bypass bookkeeping; this is stronger than generic FRC/HSE-only evidence.",
+      "unverified": [
+        "function addresses and signatures",
+        "call graph and setter/getter semantics",
+        "runtime availability on exact Tesla board/firmware",
+        "whether interpolation hardware block is present and enabled"
+      ],
+      "safety": "Do not call MDrv_FRC_ByPass_Enable or unknown FRC/MEMC symbols."
     }
   },
   "global_requirement": {

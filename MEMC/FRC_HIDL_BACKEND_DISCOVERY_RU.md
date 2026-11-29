@@ -188,3 +188,9 @@ a_hidl_a_mtktvfapi_disp_set_picture_param_struct(
 Новый скрипт `collect_mjc_native_backend_audit.ps1` теперь включает локальное извлечение и строковый анализ `/vendor/lib/vendor.mediatek.tv.mtktvfactory@1.0-imp.so` — это реализация Factory сервиса, которую старый сборщик не включал в список целей. Отдельно сохраняется proxy/HIDL библиотека `...@1.0.so`, чтобы не путать интерфейс и серверную реализацию.
 
 Опциональный режим `-EnableNativeGetter` дополнительно исследует Java API metadata: класс `com.mediatek.twoworlds.factory.MtkTvFApiDisplay`, вложенные типы `MtkTvFApiDisplayTypes` и `TVNative`. Из методов отображаются имена и сигнатуры с упоминанием FRC/MJC/MEMC/PQ/TCON/free-run/config. Ни один FRC-метод и ни один display setter не вызывается. Из `TVNative` вызываются только getConfigValue/getMinMax getters для MJC/dejudder/picture mode. Эта проверка ещё не запущена на TESLA.
+
+## Дополнение: проверка generic R2 driver source
+
+В публичной ветке MStar/MediaTek M7332 generic R2 driver path также проверен. `MSTAR_R2` и `MSTAR_FRC_R2` в `drivers/mstar2/drv/r2/Kconfig` имеют `default n`. `mdrv_r2.c` может читать firmware partition `frc` (размер рабочей копии 1 MiB) при boot configuration `FRC_R2_INFO`, после чего вызывает SoC HAL. Но M7332-specific `mhal_r2.c` оставляет Enable/Disable пустыми и только выводит `Chip not support.` На M7622/M7642 в этой же BSP ветке подобный код уже содержит реальные register/clock sequences, что подчёркивает разницу silicon implementation; переносить их на M7332 нельзя.
+
+В открытом BSP `drivers/mstar2/drv/xc/` содержит только Kconfig; исходники закрытого XC/PQ реализации в этом каталоге отсутствуют. Это оставляет проприетарный `kdrv_xc.ko` и Utopia/Factory API единственными релевантными закрытыми участками для дальнейшего исследования.

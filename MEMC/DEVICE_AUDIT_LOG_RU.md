@@ -892,3 +892,6 @@ void MHal_FRC_R2_Enable(U32 u32Addr)
 Встроенный Java helper повторно проверен локально: `javac -source 8 -target 8` успешно собрал класс, а `jar` сформировал исполняемый helper JAR. PowerShell script и runtime на Tesla ещё не выполнялись; classpath/SELinux/TVNative availability остаются непроверенными.
 
 Подробный разбор: [INSTALLED_MJC_UI_AND_FACTORY_BRIDGE_RU.md](INSTALLED_MJC_UI_AND_FACTORY_BRIDGE_RU.md).
+## 38. Дополнительные feature-gate identifiers из TvSettingsPlus
+
+В полном dump `013_TvSettingsPlus.apk.matches.txt` обнаружены `isSupportMJC`, `DispoutConfig:m_u32SupportExtFrcType`, `$DispoutConfig:m_u32SupportExtFrcType`, `E_MTK_FAPI_KEY_TYPE_SYS_BOARD_EXT_FRC_TYPE`, а также `APP_CFG_CUST_CMD_VID_MJC_EFFECT_MMD`, `APP_CFG_CUST_CMD_VID_MJC_MODE_MMD`, `APP_CFG_CUST_CMD_VID_MJC_DEMO_MMD`, `MODE_BYPASS`, `UNDEFINE_MJC` и resources `mjc_left/mid/right`. Это указывает на отдельную поддержку/выбор display/FRC type для MJC UI. Значения и назначение этих custom IDs не восстановлены; не пробовать их через settings, generic PQ setter или Factory API.

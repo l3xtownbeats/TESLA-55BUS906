@@ -780,3 +780,24 @@ void MHal_FRC_R2_Enable(U32 u32Addr)
 4. До появления документированного setter и подтверждённого назначения пункта не менять Android settings, system properties, Factory values, sysfs, PQ/NVRAM или регистры.
 
 **Текущий вывод:** прошивка содержит MJC-related preference keys и общий заводской DisplayTest API. Это более конкретная зацепка для поиска обработчика, чем ранее имевшиеся общие признаки XC/PQ, но аппаратный MEMC backend и безопасный setter пока не подтверждены.
+
+
+---
+
+## 34. Сопоставление MJC key с MTK TV middleware (2026-11-29)
+
+В публичном проекте YiHoooong/Mimonitor_Toolbox найдено явное сопоставление того же ключа:
+- `tv_picture_advance_video_mjc_effect` объявлен как `MEMC_SETTINGS_KEY` / `primarySettingKey`;
+- JNI/backend key указан как `g_video__vid_mjc_effect`;
+- соседний ключ `tv_picture_video_mjc_demo_partition` в стороннем дампе описан как переключатель split-screen демонстрации MJC.
+
+Источники:
+- https://github.com/YiHoooong/Mimonitor_Toolbox/blob/96b9724a97d848df4f3c43619e21557d8aeb3f37/macos/Sources/MimonitorPresetCore/MemcSupport.swift
+- https://github.com/YiHoooong/Mimonitor_Toolbox/blob/96b9724a97d848df4f3c43619e21557d8aeb3f37/tools/mtk_direct/MtkDirectTool.java
+- https://github.com/d2e/my-wifi-docs/blob/f9033cd3c007d8b9a9fb2f5f65ca822c30d3dce8/mitv_hidden_services_and_hardware_matrix.md
+
+**Оценка применимости:** это важное подтверждение семантики имени `tv_picture_advance_video_mjc_effect` в MTK Android TV middleware; теперь его можно считать сильным кандидатом на пользовательский MJC/MEMC level key, а не просто случайной preference. Но сторонний проект не является прошивкой TESLA и использует собственную схему JNI/settings; нельзя переносить на TESLA значения picture-mode enum, списки ограничений, game MEMC keys, JNI calls или sequence записи без подтверждения ABI/версии. Для TESLA пока наблюдалось только сохранённое значение `0`; работа аппаратного MEMC engine не проверена.
+
+**Разделение двух объектов:** ключ `tv_picture_advance_video_mjc_effect` — кандидат на обычную настройку MJC/MEMC эффекта. Строка Factory Menu `MEMC LD LED run OFF` остаётся отдельным неидентифицированным пунктом; найденное соответствие не доказывает, что это один и тот же переключатель. Интерфейс `IMtkTvFApiDisplayTest` подтверждён как factory display-test service, но его методы по открытым декларациям пока не восстановлены.
+
+Следующий безопасный шаг — только read-only запросить отдельно в namespaces system/global/secure значения `tv_picture_advance_video_mjc_effect` и `tv_picture_video_mjc_demo_partition`, затем исследовать Java/native wrapper установленной версии без вызова setters. Не менять значения и не вызывать `g_video__vid_mjc_effect` до подтверждения сигнатуры и цепочки TV Settings → TVNative.

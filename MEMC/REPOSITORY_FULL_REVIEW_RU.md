@@ -163,3 +163,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\MEMC\collect_mjc_native_ba
 В публичном BSP `drivers/mstar2/drv/xc/` представлен лишь Kconfig, а не исходниками XC/PQ driver; символ `MSTAR_FRC_SOFTWARE_TOGGLE` описан в Kconfig и имеет `default n`, но его handler implementation в этом дереве не найден. Это согласуется с фактическим закрытым модулем `kdrv_xc.ko` на TESLA: дальнейший MJC reverse engineering должен идти по реально извлечённому OEM бинарнику и TV middleware, а не писать новый driver по чужим регистрам.
 
 Официальная спецификация MediaTek для MT9602 указывает максимум 4K, аппаратное видео до 4K60 и `Max Refresh Rate 60Hz`; отдельная MEMC frame-interpolation возможность на странице не перечислена. Это усиливает отрицательные признаки, но не заменяет BOM/схему точной платы 9K53G/55G7A и не является абсолютно исчерпывающей спецификацией скрытых OEM блоков. Источник: https://www.mediatek.com/products/pentonic/mt9602.
+
+### Important execution detail for the optional native getter
+
+The regular audit mode only reads TV settings/properties/services and pulls copies of vendor files to the PC. The optional `-EnableNativeGetter` mode additionally pushes a temporary Java JAR to `/data/local/tmp/tesla_mjc_readonly_probe.jar`, runs it as the shell user through `app_process`, then requests removal of that temporary file. The helper reflects metadata and calls only `TVNative.getConfigValue_native` / `getMinMaxConfigValue_native`; no settings setter, HIDL setter, Utopia write, register or sysfs write is included. This temporary file operation should be distinguished from the strictly read-only inventory mode.
+
+The embedded Java helper has been compiled locally with `javac -source 8 -target 8` and packaged successfully with `jar`. The PowerShell script itself has not yet been executed on a Windows PC or against the target television; the remote class path, JNI availability and shell permissions therefore remain untested.

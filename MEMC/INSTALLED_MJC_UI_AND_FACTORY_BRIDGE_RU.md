@@ -184,3 +184,12 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\MEMC\collect_mjc_native_ba
 Вызов пропускается, если метод требует параметры или callback, объект не удалось безопасно получить через `getInstance()`, или method body недоступен. Для объекта результата helper выводит тип и primitive/string/enum fields; в частности, это может раскрыть `u32ExtFrcModel` у `MtkTvFApiDispExtFrcDeviceInfo`. HIDL generated callback API с параметрами не вызывается напрямую.
 
 Никакие методы `set*`, `setMemcEffect`, `setMemcDemoPartition`, `set_picture_param`, `set_pq_value`, `set_freerun_control`, `set_output_timing`, `MDrv_FRC_ByPass_Enable` и другие bypass/setters не присутствуют в whitelist. Это read-query режим, но vendor getter может открыть IPC к TV service, поэтому он запускается только при явном `-EnableNativeGetter`.
+## 13. Запуск
+
+Для Windows можно запустить `MEMC/RUN_MJC_NATIVE_AUDIT.bat` двойным щелчком. Он проверит ADB и запустит:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\MEMC\collect_mjc_native_backend_audit.ps1 -EnableNativeGetter
+```
+
+Нужно, чтобы телевизор был подключён и ADB уже авторизован. Для дополнительной Java части нужен JDK с `javac`/`jar`; если их нет, сборщик всё равно выполнит системную инвентаризацию, запишет, что getter probe пропущен, и не загрузит helper на телевизор. Архив появится рядом с BAT в папке `MEMC`.

@@ -159,3 +159,6 @@ Panelook для HV550QUB-F70 Rev2.0 действительно показыва�
 ## Уточнение по аббревиатуре FRC в спецификации матрицы
 
 BOE HV550QUB-F70 Rev.P2 указывает `8-bit + FRC` в разделе color depth / 1.07B colors. Это относится к frame-rate-control dithering субпикселя для расширения градаций цвета и **не является подтверждением MEMC**. Это следует отделять от вторичной Panelook записи об embedded MEMC на варианте Rev2.0; у Panelook есть caveat по точности, а близкий Skyworth service spec для этой cell указывает MEMC No. Точный BOM ячейки/ T-CON в TESLA TB01 неизвестен.
+## Дополнительное свидетельство из полного libutopia dump
+
+Полный 3.9-МБ symbol/string dump `001_libutopia.so` содержит `MDrv_FRC_IsByPass_MEMC`, `MDrv_FRC_ByPass_Enable`, `MDrv_PQ_GetDelayTimeByMemc`, MEMC frame-buffer address/size strings и `MEMC_FIRSTFRAMEOUT` debug counters. Это показывает MEMC-aware ветви в общей FRC/PQ библиотеке и меняет оценку: теперь нельзя говорить, что в libutopia найдены только generic FRC/HSE методы. Но ABI/call path и runtime availability конкретной TESLA платы не установлены; нельзя исполнять потенциальный bypass setter. Подробности — [LIBUTOPIA_FULL_SYMBOL_REVIEW_RU.md](LIBUTOPIA_FULL_SYMBOL_REVIEW_RU.md).

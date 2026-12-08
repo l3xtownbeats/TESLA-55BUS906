@@ -137,3 +137,20 @@ Panelook для HV550QUB-F70 Rev2.0 действительно показыва�
 - BOE HV550QUB-F70 Product Specification Rev.P2 (копия спецификации производителя): https://www.scribd.com/document/717737452/HV550QUB-F70-Product-Spec-P2-20200521-1666592586-pdf
 - SKYWORTH 9K54B-55G7A service manual (пункты 2.12 MEMC No; 6.1.2/6.1.3 panel model/supplier; 6.1.4 T-CON): https://www.scribd.com/document/782358819/Manual-Service-9K54B-2
 - Panelook HV550QUB-F70 Rev2.0 (вторичная запись, с оговоркой об точности): https://www.panelook.com/HV550QUB-F70_Rev2.0_BOE_55_CELL_parameter_71451.html
+
+
+## 12. Read-only ADB audit script — проверка и ограничения (2026-12-08)
+
+Подготовлен и опубликован скрипт `MEMC/collect_pq_backend_report.ps1` (commit `69712e6f6596b675696a1219359fd0f050050be3`; blob `c7511b355826a6c4c51727390c4aded996ce8994`). Файл повторно прочитан из GitHub после записи; SHA совпал.
+
+Скрипт требует одно авторизованное ADB-устройство и выполняет только читающие запросы: allowlist системных идентификаторов, свойства с ключами MEMC/PQ, display/SurfaceFlinger, сервисы, MediaCodec, системные пакеты, загруженные модули ядра, имена vendor/system библиотек и sysfs/platform узлов. Полный `getprop` не сохраняется; ADB serial в отчёт не записывается. Скрипт не вызывает Factory Menu, PQ COM, UART, setters, settings put, setprop, sysfs write или NVRAM write.
+
+**Фактический результат на телевизоре пока отсутствует:** ADB-отчёт ещё не получен. Следовательно, нельзя делать вывод, что FRC подключён, MEMC engine активен или `MDrv_FRC_IsByPass_MEMC` возвращает конкретное значение. Статические символы/классы в прошивке остаются свидетельством OEM-программного интерфейса, но не доказательством аппаратного ME/MC.
+
+Запуск на Windows из каталога `MEMC`:
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\\collect_pq_backend_report.ps1
+```
+Выходной файл: `MEMC/PQ_BACKEND_REPORT.txt`. Перед передачей отчёта следует проверить, что в нём нет частных сетевых адресов или идентификаторов устройства; ADB serial скрипт не сохраняет.
+
+**Решение до получения отчёта:** MEMC/FRC остаётся `hardware_backend_unconfirmed`; никакие заводские настройки не менять. Приоритетные следующие проверки после отчёта: подтвердить доступность vendor PQ/FRC service; установить точную реализацию/экспорт символов FRC; отличить motion interpolation от frame-rate conversion, film cadence, local dimming и LED status; проверить реальные capability getters без вызова setter.

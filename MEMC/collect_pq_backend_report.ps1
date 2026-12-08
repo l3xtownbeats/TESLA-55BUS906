@@ -8,8 +8,8 @@ if (-not $adbCommand) {
     Write-Host "ADB не найден. Установи Android Platform Tools и добавь adb в PATH." -ForegroundColor Red
     exit 1
 }
-$adb = $adbCommand.Source
-$deviceOutput = & $adb devices 2>&1
+$script:adb = $adbCommand.Source
+$deviceOutput = & $script:adb devices 2>&1
 $available = @()
 foreach ($line in $deviceOutput) {
     if ([string]$line -match "^(\S+)\s+device(?:\s|$)") { $available += $Matches[1] }
@@ -24,7 +24,7 @@ if ([string]::IsNullOrWhiteSpace($Serial)) {
     $Serial = $available[0]
 }
 if ($available -notcontains $Serial) {
-    Write-Host "Устройство $Serial не авторизовано или не подключено." -ForegroundColor Red
+    Write-Host "Устройство не авторизовано или не подключено." -ForegroundColor Red
     $deviceOutput | ForEach-Object { Write-Host $_ }
     exit 2
 }
@@ -47,24 +47,27 @@ function Read-Adb([string]$Title, [string]$Command, [string]$Filter = "") {
 
 $report.Add("TESLA 55S906BUS / MT9602 - read-only PQ/MEMC audit")
 $report.Add("Дата: " + (Get-Date -Format "yyyy-MM-dd HH:mm:ss zzz"))
-$report.Add("ADB serial: " + $Serial)
+$report.Add("ADB serial: [REDACTED]")
 $report.Add("БЕЗОПАСНОСТЬ: только чтение; настройки, Factory Menu, NVRAM и файлы ТВ не меняются.")
 $script:Serial = $Serial
 
-Read-Adb "1. ИДЕНТИФИКАЦИЯ И СВОЙСТВА ПРОШИВКИ" "getprop"
+# Use an allowlist for identity fields. Do not dump all getprop values:
+# unrestricted properties may contain serials, MAC addresses or DRM/device identifiers.
+Read-Adb "1. ИДЕНТИФИКАЦИЯ ПЛАТФОРМЫ (ALLOWLIST)" "getprop ro.product.model; getprop ro.product.name; getprop ro.product.device; getprop ro.product.board; getprop ro.board.platform; getprop ro.hardware; getprop ro.boot.hardware; getprop ro.mediatek.platform; getprop ro.build.fingerprint; getprop ro.build.version.release; getprop ro.build.version.sdk"
 Read-Adb "2. СВОЙСТВА, СВЯЗАННЫЕ С PQ / MEMC" "getprop" "memc|motion|pq|picture|quality|mstar|mediatek|mtk|9602|9632|7332"
 Read-Adb "3. РАЗМЕР И РЕЖИМЫ ДИСПЛЕЯ" "wm size; wm density; dumpsys display"
 Read-Adb "4. РЕЖИМЫ SURFACEFLINGER" "dumpsys SurfaceFlinger" "Display|refresh|fps|period|mode|resolution"
 Read-Adb "5. ЗАРЕГИСТРИРОВАННЫЕ СЛУЖБЫ" "service list; dumpsys -l" "pq|picture|quality|video|mtk|mstar|media|display"
-Read-Adb "6. ВИДЕОКОДЕКИ" "dumpsys media.codec"
+Read-Adb "6. ВИДЕОКОДЕКИ И MEDIA PIPELINE" "dumpsys media.codec"
 Read-Adb "7. СИСТЕМНЫЕ ПАКЕТЫ ТВ / PQ" "pm list packages -s" "pq|picture|quality|video|mtk|mstar|tv"
-Read-Adb "8. ИМЕНА ФАЙЛОВ / БИБЛИОТЕК, СВЯЗАННЫХ С PQ" "find /vendor /odm /system_ext /product -maxdepth 5 -type f 2>/dev/null" "memc|motion|pq|picture|quality|scaler|video|mtk|mstar"
-Read-Adb "9. ИМЕНА УЗЛОВ SYSFS / PLATFORM" "find /sys/class /sys/devices/platform /dev -maxdepth 4 2>/dev/null" "memc|motion|pq|picture|quality|scaler|video|mtk|mstar"
-Read-Adb "10. CPU И ПАМЯТЬ" "cat /proc/cpuinfo; cat /proc/meminfo"
+Read-Adb "8. ЗАГРУЖЕННЫЕ МОДУЛИ ЯДРА" "cat /proc/modules" "mstar|mtk|mediatek|video|disp|pq|memc|motion|scaler|xc"
+Read-Adb "9. ИМЕНА ФАЙЛОВ / БИБЛИОТЕК, СВЯЗАННЫХ С PQ" "find /vendor /odm /system_ext /product -maxdepth 5 -type f 2>/dev/null" "memc|motion|pq|picture|quality|scaler|video|mtk|mstar"
+Read-Adb "10. ИМЕНА УЗЛОВ SYSFS / PLATFORM" "find /sys/class /sys/devices/platform /dev -maxdepth 4 2>/dev/null" "memc|motion|pq|picture|quality|scaler|video|mtk|mstar"
 
 $report.Add("")
 $report.Add("КРИТЕРИИ: совпадение имени файла/службы не доказывает наличие рабочего MEMC engine.")
 $report.Add("Отсутствие совпадений не доказывает отсутствие закрытого или недоступного vendor backend.")
+$report.Add("Серийный номер ADB не записан; полный getprop не сохраняется.")
 $report.Add("UART, PQ COM и пункты Factory Menu скрипт не включает и не меняет.")
 $report.Add("END OF REPORT")
 $outPath = Join-Path $PSScriptRoot "PQ_BACKEND_REPORT.txt"

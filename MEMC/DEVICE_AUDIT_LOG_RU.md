@@ -907,3 +907,50 @@ Collector `-EnableNativeGetter` now includes exact whitelist of no-argument gett
 В связи с этим `MEMC LD run led` оставляем неизменным. Не выполняем `settings put`, Factory service setter, NVRAM/EEPROM update, UART/PQ COM, sysfs/ioctl и не пробуем региональный сброс/переключение по аналогии с чужой платформой.
 
 Источник: https://4pda.to/forum/index.php?showtopic=917584&st=1120 (сообщение #1128 от 23.01.2019; Skyworth G2A thread, в шапке указана платформа MT5891 и Android 7/8).
+
+---
+
+## 2026-12-09 — Проверка возможности ROOT без ПК (Tesla S906 / SW4H_Tesla)
+
+### Идентификация платформы
+- Устройство: Tesla S906, product `SW4H_Tesla`, device `SW4H`.
+- SoC/platform: MStar M7332.
+- Android 10 / API 29.
+- Build fingerprint: `SW/SW4_TG/SW4H:10/QTG3.200617.002/20220523:user/release-keys`.
+- Kernel: `4.19.79+`, ARM64 (вывод uname показывал armv8l), сборка 31.05.2022.
+- Android security patch: `2022-04-05`.
+- Kernel compiler: Android clang 9.0.3.
+
+### Подтверждённое состояние привилегий и загрузки
+- Текущая ADB shell-сессия: `uid=2000(shell)`, SELinux context `u:r:shell:s0`.
+- `su` и Magisk не найдены; `su -c id` завершился ошибкой `su: inaccessible or not found`.
+- `ro.debuggable=0`, `ro.secure=1`, `ro.adb.secure=1`; `service.adb.root` пуст.
+- SELinux: `Enforcing`.
+- Boot state: `ro.boot.vbmeta.device_state=locked`, `ro.boot.verifiedbootstate=green`, `ro.boot.veritymode=enforcing`.
+- AVB: `ro.boot.avb_version=1.1`, `ro.boot.vbmeta.avb_version=1.0`.
+- `ro.oem_unlock_supported` пуст; `settings get global oem_unlock_allowed` вернул `null`.
+- Проверка SUID в доступных каталогах не выявила подходящего SUID-бинарника; `run-as` не является setuid и не дал повышения привилегий.
+- Прямое чтение разделов `MBOOT`, `boot`, `recovery`, `vbmeta` из shell завершилось `Permission denied`. Повторять эти попытки не требуется.
+
+### Kernel config и доступ к устройствам
+- `/proc/config.gz` читается.
+- Подтверждены параметры: `CONFIG_SECCOMP=y`, `CONFIG_MODULES=y`, `CONFIG_OVERLAY_FS=y`.
+- Эти параметры сами по себе НЕ дают root и не доказывают право shell загружать kernel modules.
+- `/proc/sys/kernel/perf_event_paranoid` = `3`.
+- `/proc/sys/kernel/unprivileged_userns_clone` недоступен/не найден; отсутствие строки в выборочном grep не считать доказательством отсутствия соответствующей опции.
+- `/sys/kernel/security` существует, но пуст для текущего доступа; SELinux sysfs смонтирован, изменить политику shell не может.
+- MStar-устройства `/dev/MBOOT` и `/dev/MPOOL` имеют права `crw------- root root`; доступ shell закрыт.
+- Разделы расположены на `/dev/block/mmcblk0pN`; ключевые: `MBOOT=p1`, `MPOOL=p2`, `vbmeta=p3`, `recovery=p9`, `boot=p10`, `dtbo=p14`, `super=p32`, `userdata=p37`. Список разделов уже собран; повторять его сбор не нужно.
+
+### Вывод на текущем этапе
+- ROOT не получен.
+- На основании собранных данных нельзя честно выдать рабочую однострочную команду повышения привилегий.
+- `CONFIG_MODULES=y` и `CONFIG_OVERLAY_FS=y` не являются эксплойтами.
+- Не применять наугад `su`, `adb root`, `setprop`, `insmod`, команды записи в MBOOT/boot/vbmeta или отключения SELinux.
+- Не прошивать и не менять разделы без проверенного образа именно для Tesla S906 / SW4H и подтверждённого способа восстановления.
+
+### Ограничения пользователя и дальнейший план
+- Работа строго БЕЗ ПК: все дальнейшие пользовательские команды, если они действительно понадобятся, должны выполняться непосредственно в интерактивной shell-сессии телевизора; не давать инструкции для PowerShell/Windows/ПК и не добавлять префикс `adb` к командам внутри shell.
+- Не повторять уже выполненные проверки и не трогать исправные компоненты.
+- Следующий этап — исследовать доступные firmware-артефакты и MStar M7332 boot chain/возможные подтверждённые уязвимости, отделяя факты именно для SW4H от данных по другим M7332-моделям. Архив прошивки из репозитория ранее был обнаружен как набор RAR-частей, но полнота архива и содержимое boot/MBOOT ещё не подтверждены.
+- Никакой найденный метод не считать рабочим, пока не доказана применимость к этой модели/сборке и не проверен безопасный путь восстановления.
